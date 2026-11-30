@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: ona-carreira
+    runtime: python
+    region: virginia
+    plan: starter
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips=*
+    healthCheckPath: /
+    disk:
+      name: dados
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.9
+      - key: DATABASE_PATH
+        value: /var/data/carreira.db
+      - key: APP_BASE_URL
+        value: https://carreira.ungariconsultoria.com
+      - key: MASTER_EMAIL
+        value: diego@ungariconsultoria.com
+      - key: PERFIL_BASE_URL
+        value: https://perfil.ungariconsultoria.com
