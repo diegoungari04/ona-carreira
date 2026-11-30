@@ -81,8 +81,8 @@ function geoArt(seed = 0, dark = true) {
 
 /* ─── Shell ─── */
 const MENTEE_TABS = [
-  ["inicio", "Início"], ["jornada", "Jornada"], ["bussola", "Bússola"], ["canvas", "Canvas"], ["metas", "Metas"],
-  ["rotina", "Rotina"], ["sessoes", "Sessões"], ["registros", "Registros"], ["perfil", "Perfil"], ["livro", "Meu livro"],
+  ["inicio", "Início"], ["raiz", "Raiz"], ["rumo", "Rumo"], ["rota", "Rota"], ["ritmo", "Ritmo"],
+  ["perfil", "Perfil"], ["sessoes", "Sessões"], ["livro", "Meu livro"],
 ];
 
 function shell(active) {
@@ -186,293 +186,294 @@ const stageName = (k) => (S.meta.stages.find((s) => s.key === k) || {}).name || 
 
 /* ═══════════════ PÁGINAS DO MENTORADO ═══════════════ */
 
-function pageInicio() {
-  const p = S.cur.plan, st = S.cur.stats, u = S.cur.user;
-  const nome = p.profile.apelido || first(u.name);
-
-  const frase = h("div", { class: "frase", contenteditable: "true", "data-ph": "Escreva aqui a sua frase-bússola: o que guia as suas escolhas agora." }, p.compass.frase || "");
-  frase.addEventListener("input", () => { p.compass.frase = frase.textContent; saveSec("compass", 900); });
-  const hero = h("section", { class: "hero" },
-    h("div", { class: "art", html: geoArt(u.id) }),
-    h("span", { class: "over" }, p.program.status === "concluído" ? "Onã · sua jornada continua" : "Onã · seu caminho para o equilíbrio"),
-    h("h1", { html: `Olá, ${esc(nome)}.<br>Este é o <em class="mt">seu caminho</em>.` }),
-    frase);
-
-  const okrs = p.okrs || [];
-  const kpis = h("div", { class: "grid g4" },
-    kpi(st.okr_progress == null ? "-" : st.okr_progress + "%", "Progresso das metas"),
-    kpi(`${st.steps_done}/${st.steps_total}`, "Próximos passos feitos", "s"),
-    kpi(st.checkins_30d, "Check-ins em 30 dias", "m"),
-    kpi(st.wins, "Vitórias e aprendizados"));
-
-  // Trilha do método
-  const stages = S.meta.stages;
-  const curIdx = Math.max(0, stages.findIndex((s) => s.key === p.program.etapa));
-  const done = p.program.status === "concluído";
-  const track = h("div", { class: "track", style: `--n:${stages.length}` });
-  stages.forEach((s, i) => {
-    const el = h("div", { class: `st ${done || i < curIdx ? "done" : i === curIdx ? "cur" : ""} ${S.cur.can_edit_program ? "click" : ""}`, title: s.desc }, h("b", {}, s.key), h("span", {}, s.name));
-    if (S.cur.can_edit_program) el.addEventListener("click", () => { p.program.etapa = s.key; saveSec("program", 50).then(() => route()); });
-    track.append(el);
-  });
-  const trilha = card(null, [
-    h("div", { class: "row between" }, h("h3", { style: "margin:0" }, "Sua trilha no método"),
-      h("span", { class: "pill " + (done ? "broto" : "sol") }, done ? "Programa concluído · acesso contínuo" : `Etapa atual: ${stageName(p.program.etapa)}`)),
-    track,
-    h("p", { class: "small muted", style: "margin:8px 0 0" }, (stages[curIdx] || {}).desc || ""),
-    S.cur.can_edit_program ? h("p", { class: "tiny muted", style: "margin:4px 0 0" }, "Como mentor, clique numa etapa para mover a pessoa na trilha.") : null,
-  ]);
-
-  const foco = card("Foco agora", [
-    fieldEl("Foco do mês", p.compass, "foco_mes", "compass", { area: true, rows: 2, ph: "No que você vai colocar energia neste mês?" }),
-    fieldEl("Próximo passo possível", p.compass, "proximo_passo", "compass", { ph: "A menor ação que já te move." }),
-    fieldEl("Lembrete para mim", p.compass, "lembrete", "compass", { area: true, rows: 2, ph: "Uma frase para reler quando bater a dúvida." }),
-  ], "", "Campos seus: edite quando quiser.");
-  foco.prepend(h("span", { class: "corner" }));
-
-  const passos = card("Próximos passos", listEl(p.next_steps, "next_steps", { check: true, ph: "Novo passo" }));
-
-  const metas = card("Metas do ciclo", okrs.length ? okrs.map((o) => {
-    const vals = (o.krs || []).map((k) => +k.progresso || 0);
-    const avg = vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : 0;
-    return h("div", { style: "margin-bottom:14px" }, h("div", { class: "row between" }, h("strong", {}, o.objetivo), h("span", { class: "num small" }, avg + "%")), h("div", { class: "bar" }, h("i", { style: `width:${avg}%` })));
-  }) : h("p", { class: "muted" }, "Ainda sem metas. Defina na aba Metas."));
-  metas.append(h("a", { href: base() + "metas", class: "small" }, "Atualizar metas →"));
-
-  // Hábitos da semana
-  const marks = entries("habit_mark").map((e) => e.data);
-  const wk = lastDays(7);
-  const hab = card("Hábitos desta semana", (p.habits || []).length ? p.habits.map((hb) => {
-    const n = marks.filter((m) => m.habit_id === hb.id && wk.includes(m.date)).length;
-    const pct = Math.min(100, Math.round((n / (hb.meta_semana || 1)) * 100));
-    return h("div", { style: "margin-bottom:12px" }, h("div", { class: "row between small" }, h("span", {}, hb.nome), h("span", { class: "num" }, `${n}/${hb.meta_semana}`)), h("div", { class: "bar sol" }, h("i", { style: `width:${pct}%` })));
-  }) : h("p", { class: "muted" }, "Crie hábitos na aba Rotina."));
-  hab.append(h("a", { href: base() + "rotina", class: "btn sm ghost" }, "Fazer check-in e marcar hábitos"));
-
-  const perf = p.perfil;
-  const perfilCard = perf && perf.archetype && perf.archetype.name
-    ? card("Seu perfil", [h("div", { class: "perfil-head" }, h("div", { class: "emo" }, perf.archetype.emoji || "✦"),
-        h("div", {}, h("h2", { style: "margin:0" }, perf.archetype.name), h("p", { class: "muted", style: "margin:0" }, perf.archetype.title || ""),
-          h("div", { class: "chips", style: "margin-top:6px" }, perf.mbti ? h("span", { class: "pill" }, perf.mbti) : null, perf.enneagram ? h("span", { class: "pill" }, "Eneagrama " + perf.enneagram) : null, perf.bond ? h("span", { class: "pill" }, "Vínculo " + perf.bond) : null))),
-        h("a", { href: base() + "perfil", class: "small" }, "Ver perfil completo →")])
-    : card("Seu perfil comportamental", [h("p", { class: "muted" }, "Traga o resultado do Teste de Perfil Ungari para cá: ele ajuda a ler as suas escolhas de carreira."),
-        h("a", { href: base() + "perfil", class: "btn sm" }, "Importar meu teste")]);
-
-  const livro = card(null, [h("span", { class: "over" }, "Seu livro"), h("h2", {}, "A sua história, para ler offline"),
-    h("p", { class: "muted" }, "Tudo o que você registra vira um e-book: ponto de partida, bússola, metas, sessões e vitórias. Baixe em PDF ou guarde uma versão offline."),
-    h("a", { href: base() + "livro", class: "btn sol" }, "Abrir meu livro →")], "verde");
-
-  const wins = entries("win").slice(-3).reverse();
-  const vit = card("Últimas vitórias e aprendizados", wins.length ? h("div", { class: "timeline" }, wins.map((w) => h("div", { class: "it " + (w.data.tipo === "vitoria" ? "win" : "") }, h("span", { class: "pill " + (w.data.tipo === "vitoria" ? "sol" : "") }, w.data.tipo === "vitoria" ? "Vitória" : "Aprendizado"), h("p", { style: "margin:4px 0 0" }, w.data.texto)))) : h("p", { class: "muted" }, "Registre a primeira na aba Registros."));
-
-  const mentor = p.mentor_info || {};
-  const mentorCard = card("Seu mentor", [h("p", { style: "margin:0" }, h("strong", {}, mentor.nome || "")), h("p", { class: "small muted" }, [mentor.email, mentor.telefone].filter(Boolean).join(" · ")),
-    h("a", { href: base() + "conta", class: "small" }, "Editar dados →")], "creme");
-
-  setApp(h("span", { class: "saved", id: "savedFlag", style: "position:fixed;right:20px;top:72px;z-index:40;background:#fff;padding:4px 10px" }, "Salvo ✓"),
-    hero, kpis, h("div", { style: "height:20px" }), trilha,
-    h("div", { class: "grid g2" }, h("div", {}, foco, metas, hab), h("div", {}, passos, perfilCard, vit, mentorCard)), livro);
-}
-
 function kpi(v, l, c = "") { return h("div", { class: "kpi " + c }, h("div", { class: "v num" }, String(v)), h("div", { class: "l" }, l)); }
 function lastDays(n) { const out = []; for (let i = n - 1; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); out.push(new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10)); } return out; }
 
-function pageJornada() {
-  const p = S.cur.plan;
-  const obstacles = listEl(p.obstacles, "obstacles", { ph: "Novo obstáculo",
-    extra: (it) => { const t = h("textarea", { rows: 2, placeholder: "Detalhe (opcional)", value: it.detalhe || "", style: "flex:1;min-height:40px;font-size:.85rem" }); t.addEventListener("input", () => { it.detalhe = t.value; saveSec("obstacles", 800); }); return t; } });
-  setApp(
-    secHead("Jornada · Realidade e objetivos", "De onde você parte, <em class=\"mt\">para onde vai</em>", "O ponto de partida e a visão de futuro, as duas pontas da travessia. Edite à vontade: a jornada muda com você."),
-    h("div", { class: "grid g2" },
-      card("Conquistas e repertório", listEl(p.starting_point.conquistas, "starting_point", { ph: "O que você já construiu" }), "", "O terreno fértil que você já tem."),
-      card("Situação atual", listEl(p.starting_point.situacao, "starting_point", { ph: "Como as coisas estão hoje" }), "", "Incômodos, dúvidas e o que está funcionando.")),
-    h("div", { class: "grid g2" },
-      card("Visão de longo prazo", listEl(p.vision.longo_prazo, "vision", { ph: "Como você quer estar daqui a alguns anos" }), "verde"),
-      card("Horizonte de 1 ano", listEl(p.vision.um_ano, "vision", { ph: "Onde quero estar em 12 meses" }), "sol")),
-    h("div", { class: "grid g2" },
-      card("Obstáculos atuais", obstacles, "", "Nomear o que trava já é parte do caminho."),
-      card("Estratégias", listEl(p.strategies, "strategies", { check: true, ph: "Nova estratégia" }), "", "Marque as que já estão em prática.")));
+/* ═══════════════ MAPA ONÃ: RAIZ · RUMO · ROTA · RITMO ═══════════════ */
+
+const lensAvg = (c) => { const v = S.meta.lentes.map((l) => +((c.lentes || {})[l.key] || 0)); return Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 10); };
+const passos = () => entries("experiment");
+const PSTAT = ["a fazer", "fazendo", "feito"];
+function mapState() {
+  const p = S.cur.plan, st = S.cur.stats;
+  const eq = p.rumo.equilibrio, eqKeys = S.meta.equilibrio;
+  const eqAvg = eqKeys.reduce((a, e) => a + (+eq[e.key].nota || 0), 0) / eqKeys.length;
+  const low = eqKeys.slice().sort((a, b) => eq[a.key].nota - eq[b.key].nota)[0];
+  const princ = p.rota.caminhos.find((c) => c.principal);
+  const ps = passos();
+  const raizN = [p.raiz.repertorio.length, p.raiz.momento.length, (p.raiz.nao_abro_mao || "").trim(), p.ancoras && p.ancoras.resultado].filter(Boolean).length;
+  const rumoN = [(p.rumo.visao || "").trim(), (p.rumo.um_ano || "").trim(), (p.compass.frase || "").trim(), eqKeys.some((e) => (eq[e.key].texto || "").trim())].filter(Boolean).length;
+  return {
+    raiz: { pct: raizN * 25, line: raizN === 4 ? "Raiz mapeada" : `${raizN} de 4 partes preenchidas`, sub: p.ancoras && p.ancoras.resultado ? "Âncora: " + anchorRank(p.ancoras.resultado)[0].name : "Teste de âncoras pendente" },
+    rumo: { pct: rumoN * 25, line: `Equilíbrio ${eqAvg.toFixed(1).replace(".", ",")} de 10`, sub: low ? `Ponto de atenção: ${low.name}` : "" },
+    rota: { pct: princ ? lensAvg(princ) : 0, line: princ ? princ.nome || "Rota sem nome" : `${p.rota.caminhos.length} caminho(s) em estudo`, sub: princ ? `Aderência ${lensAvg(princ)}%` : "Escolha a rota principal" },
+    ritmo: { pct: st.okr_progress || 0, line: `Metas em ${st.okr_progress == null ? 0 : st.okr_progress}%`, sub: `${ps.filter((x) => x.data.status === "feito").length} de ${ps.length} passos feitos` },
+  };
 }
 
-function ikigaiSVG() {
-  const l = (x, y, t) => `<text x="${x}" y="${y}" text-anchor="middle" font-family="Plus Jakarta Sans,sans-serif" font-size="11" font-weight="700" fill="#1D4E3A">${t}</text>`;
-  return `<svg class="ikigai-svg" viewBox="0 0 300 300" role="img" aria-label="Diagrama do Ikigai">
-    <circle cx="150" cy="95" r="80" fill="#F7D96E" fill-opacity=".55"/><circle cx="95" cy="150" r="80" fill="#A8D5BE" fill-opacity=".6"/>
-    <circle cx="205" cy="150" r="80" fill="#2D7A5A" fill-opacity=".35"/><circle cx="150" cy="205" r="80" fill="#1D4E3A" fill-opacity=".25"/>
-    ${l(150, 48, "AMO")}${l(52, 154, "SOU BOM")}${l(250, 154, "MUNDO")}${l(150, 262, "PAGO")}
-    <rect x="128" y="140" width="44" height="20" fill="#1D4E3A"/><text x="150" y="154" text-anchor="middle" font-family="Anton,Impact,sans-serif" font-size="12" fill="#F7D96E">IKIGAI</text></svg>`;
+function mapArt(i) {
+  // pequenos grafismos por movimento: raiz (linhas que descem), rumo (círculos), rota (caminhos), ritmo (barras)
+  const y = "#F7D96E", g = "#A8D5BE";
+  const arts = [
+    `<rect x="10" y="10" width="60" height="8" fill="${y}"/><rect x="36" y="18" width="8" height="34" fill="${g}"/><rect x="18" y="34" width="8" height="18" fill="${g}"/><rect x="54" y="30" width="8" height="22" fill="${g}"/>`,
+    `<circle cx="40" cy="31" r="22" fill="none" stroke="${g}" stroke-width="4"/><circle cx="40" cy="31" r="10" fill="${y}"/>`,
+    `<path d="M8 50 L30 30 L46 40 L72 12" fill="none" stroke="${y}" stroke-width="5"/><circle cx="8" cy="50" r="5" fill="${g}"/><circle cx="72" cy="12" r="5" fill="${g}"/>`,
+    `<rect x="10" y="36" width="12" height="16" fill="${g}"/><rect x="28" y="26" width="12" height="26" fill="${g}"/><rect x="46" y="16" width="12" height="36" fill="${g}"/><rect x="64" y="6" width="12" height="46" fill="${y}"/>`,
+  ];
+  return `<svg viewBox="0 0 80 58" width="80" height="58" aria-hidden="true">${arts[i]}</svg>`;
 }
 
-function pageBussola() {
-  const p = S.cur.plan, f = p.fulfillment, ik = p.ikigai;
-  const ikCol = (key) => { const def = S.meta.ikigai.find((x) => x.key === key); return card(def.name, listEl(ik[key], "ikigai", { ph: "Adicionar" }), "", def.hint); };
-  const sliders = (defs, store, sec, withText) => defs.map((d) => {
-    const val = withText ? store[d.key].nota : store[d.key];
-    const out = h("span", { class: "num pill sol" }, String(val));
-    const r = h("input", { type: "range", min: 0, max: 10, value: val, "aria-label": d.name });
-    r.addEventListener("input", () => { out.textContent = r.value; if (withText) store[d.key].nota = +r.value; else store[d.key] = +r.value; saveSec(sec, 700); });
-    const wrap = h("div", { class: "field" }, h("div", { class: "row between" }, h("label", { style: "margin:0" }, d.name), out), d.hint ? h("p", { class: "hint" }, d.hint) : null, r);
-    if (withText) wrap.append(fieldEl(null, store[d.key], "texto", sec, { area: true, rows: 2, ph: "Por quê?" }));
-    return wrap;
+function pageInicio() {
+  const p = S.cur.plan, u = S.cur.user;
+  const nome = p.profile.apelido || first(u.name);
+  const frase = h("div", { class: "frase", contenteditable: "true", "data-ph": "Escreva aqui a sua frase-bússola: o que guia as suas escolhas agora." }, p.compass.frase || "");
+  frase.addEventListener("input", () => { p.compass.frase = frase.textContent; saveSec("compass", 900); });
+  const hero = h("section", { class: "hero" }, h("div", { class: "art", html: geoArt(u.id) }),
+    h("span", { class: "over" }, p.program.status === "concluído" ? "Onã · sua jornada continua" : "Onã · seu caminho para o equilíbrio"),
+    h("h1", { html: `Olá, ${esc(nome)}.<br>Este é o seu <em class="mt">mapa</em>.` }), frase);
+
+  const ms = mapState();
+  const mapa = h("div", { class: "mapa" }, S.meta.map.map((mv, i) => h("a", { class: "mv", href: base() + mv.key },
+    h("div", { class: "row between", style: "align-items:flex-start" }, h("div", {}, h("span", { class: "mv-n" }, String(i + 1).padStart(2, "0")), h("h2", {}, mv.name), h("span", { class: "mv-q" }, mv.q)), h("span", { html: mapArt(i) })),
+    h("p", { class: "mv-l" }, ms[mv.key].line), h("div", { class: "bar sol" }, h("i", { style: `width:${ms[mv.key].pct}%` })), h("p", { class: "tiny mv-s" }, ms[mv.key].sub))));
+
+  const ps = passos().filter((x) => x.data.status !== "feito").slice(0, 5);
+  const passosCard = card("Próximos passos", [ps.length ? h("ul", { class: "elist" }, ps.map((x) => h("li", {},
+    h("input", { type: "checkbox", "aria-label": "Marcar como feito", onchange: async () => { x.data.status = "feito"; await api("PUT", `/api/entries/${x.id}`, { data: x.data }); toast("Passo feito. Boa!"); route(); } }),
+    h("div", { class: "t" }, x.data.acao, x.data.status === "fazendo" ? h("span", { class: "pill sol", style: "margin-left:6px" }, "fazendo") : null)))) : h("p", { class: "muted" }, "Nenhum passo em aberto."),
+    h("a", { href: base() + "ritmo", class: "small" }, "Ver todos os passos →")]);
+
+  const okrs = p.okrs || [];
+  const metas = card("Metas do ciclo", okrs.length ? okrs.map((o) => { const v = (o.krs || []).map((k) => +k.progresso || 0); const avg = v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : 0;
+    return h("div", { style: "margin-bottom:12px" }, h("div", { class: "row between small" }, h("strong", {}, o.objetivo), h("span", { class: "num" }, avg + "%")), h("div", { class: "bar" }, h("i", { style: `width:${avg}%` }))); }) : h("p", { class: "muted" }, "Defina até 3 metas no Ritmo."));
+
+  const pf = p.perfil;
+  const perfilCard = pf && pf.archetype && pf.archetype.name
+    ? card("Perfil Ungari", [h("div", { class: "perfil-head" }, h("div", { class: "emo", style: "width:64px;height:64px;font-size:2.2rem" }, pf.archetype.emoji || "✦"), h("div", {}, h("strong", {}, pf.archetype.name), h("p", { class: "small muted", style: "margin:0" }, [pf.mbti, pf.enneagram && "Eneagrama " + pf.enneagram].filter(Boolean).join(" · ")))), h("a", { href: base() + "perfil", class: "small" }, "Ver perfil →")], "creme")
+    : card("Perfil Ungari", [h("p", { class: "small muted" }, "Traga o resultado do seu Teste de Perfil Ungari."), h("a", { href: base() + "perfil", class: "btn sm" }, "Importar meu teste")], "creme");
+
+  const wins = entries("win").slice(-2).reverse();
+  const vit = card("Últimas vitórias", wins.length ? wins.map((w) => h("p", { class: "small", style: "margin:0 0 8px" }, h("span", { class: "pill " + (w.data.tipo === "vitoria" ? "sol" : "") }, w.data.tipo === "vitoria" ? "Vitória" : "Aprendizado"), " ", w.data.texto)) : h("p", { class: "muted small" }, "Registre no Ritmo."));
+  const mi = p.mentor_info || {};
+  const mentor = card("Seu mentor", [h("strong", {}, mi.nome || ""), h("p", { class: "small muted", style: "margin:0" }, [mi.email, mi.telefone].filter(Boolean).join(" · "))]);
+  const livro = card(null, [h("span", { class: "over" }, "Seu livro"), h("h2", {}, "A sua história, para ler offline"), h("p", { class: "muted" }, "Raiz, rumo, rota e ritmo viram um e-book. Baixe em PDF ou guarde a versão offline."), h("a", { href: base() + "livro", class: "btn sol" }, "Abrir meu livro →")], "verde");
+
+  setApp(h("span", { class: "saved", id: "savedFlag", style: "position:fixed;right:20px;top:72px;z-index:40;background:#fff;padding:4px 10px" }, "Salvo ✓"),
+    hero, h("div", { class: "row between", style: "margin:4px 0 12px" }, h("span", { class: "over", style: "margin:0" }, "Mapa Onã"), h("a", { href: base() + "ritmo", class: "btn sm ghost" }, "Fazer check-in")), mapa,
+    h("div", { class: "grid g2", style: "margin-top:20px" }, h("div", {}, passosCard, metas), h("div", {}, perfilCard, vit, mentor)), livro);
+}
+
+function movHead(i, title, text, right) {
+  const mv = S.meta.map[i];
+  return secHead(`Mapa Onã · ${String(i + 1).padStart(2, "0")} ${mv.name}`, title, text, right);
+}
+
+function pageRaiz() {
+  const p = S.cur.plan, r = p.raiz, A = p.ancoras;
+  const anc = A && A.resultado ? anchorRank(A.resultado) : null;
+  if (anc && !(r.nao_abro_mao || "").trim()) { r.nao_abro_mao = `${anc[0].name} (${anc[0].short.toLowerCase()}) e ${anc[1].name} (${anc[1].short.toLowerCase()}).`; saveSec("raiz", 100); }
+  const ancCard = card("O que eu não abro mão", [
+    anc ? h("div", { class: "chips", style: "margin-bottom:10px" }, h("span", { class: "pill verde" }, "1 · " + anc[0].name), h("span", { class: "pill sol" }, "2 · " + anc[1].name)) : null,
+    fieldEl(null, r, "nao_abro_mao", "raiz", { area: true, rows: 3, ph: "Valores e condições que precisam estar presentes em qualquer escolha de carreira." }),
+    anc ? h("a", { href: base() + "raiz/ancoras", class: "small" }, "Ver as 8 âncoras ou refazer o teste →")
+      : h("div", { class: "card sol", style: "margin:6px 0 0;padding:16px" }, h("strong", {}, "Descubra suas âncoras de carreira"), h("p", { class: "small", style: "margin:4px 0 10px" }, "32 frases, cerca de 6 minutos. O resultado preenche este campo para você."), h("a", { href: base() + "raiz/ancoras", class: "btn sm" }, "Fazer o teste"))], "", "As âncoras de carreira mostram o que pesa nas suas escolhas mesmo quando você não percebe.");
+  setApp(movHead(0, "Quem eu <em class=\"mt\">sou</em>", "O terreno de onde você parte: o que já construiu, como está agora e o que não negocia."),
+    h("div", { class: "grid g2" },
+      card("Meu repertório", listEl(r.repertorio, "raiz", { ph: "Uma conquista, experiência ou competência" }), "", "Experiências, conquistas e competências que você já tem."),
+      card("Meu momento", listEl(r.momento, "raiz", { ph: "Como as coisas estão hoje" }), "", "Incômodos, dúvidas e travas de agora. Nomear já é parte do caminho.")),
+    ancCard);
+}
+
+function pageRumo() {
+  const p = S.cur.plan, ru = p.rumo, eq = ru.equilibrio, defs = S.meta.equilibrio;
+  const summary = h("div", {});
+  const drawSum = () => {
+    const avg = defs.reduce((a, e) => a + (+eq[e.key].nota || 0), 0) / defs.length;
+    const low = defs.slice().sort((a, b) => eq[a.key].nota - eq[b.key].nota)[0];
+    summary.innerHTML = "";
+    summary.append(h("div", { class: "row", style: "align-items:flex-end;gap:16px" }, h("div", { class: "display", style: "font-size:4rem;color:var(--sol);line-height:1" }, avg.toFixed(1).replace(".", ",")), h("div", { style: "padding-bottom:8px" }, "de 10", h("br"), h("span", { class: "small", style: "color:var(--broto)" }, "equilíbrio geral"))),
+      h("div", { class: "termo" }, defs.map((e) => h("div", { class: "termo-c" }, h("div", { class: "termo-t" }, h("i", { style: `height:${(+eq[e.key].nota || 0) * 10}%;background:${e.key === low.key ? "var(--sol)" : "var(--broto)"}` })), h("span", {}, e.name)))),
+      h("p", { class: "small", style: "margin-top:12px;color:#e6f2ec" }, h("strong", {}, "Ponto de atenção: "), `${low.name}. ${low.hint}`));
+  };
+  drawSum();
+  const sliders = defs.map((e) => {
+    const out = h("span", { class: "num pill sol" }, String(eq[e.key].nota));
+    const r = h("input", { type: "range", min: 0, max: 10, value: eq[e.key].nota, "aria-label": e.name });
+    r.addEventListener("input", () => { eq[e.key].nota = +r.value; out.textContent = r.value; drawSum(); saveSec("rumo", 700); });
+    return h("div", { class: "field" }, h("div", { class: "row between" }, h("label", { style: "margin:0" }, e.name), out), h("p", { class: "hint" }, e.hint), r, fieldEl(null, eq[e.key], "texto", "rumo", { area: true, rows: 2, ph: "Por quê?" }));
   });
-
-  const eus = h("div", { class: "grid g2" });
-  const drawEus = () => {
-    eus.innerHTML = "";
-    f.eus_possiveis.forEach((e, i) => {
-      const c = card(null, [
-        h("div", { class: "row between" }, h("span", { class: "over", style: "margin:0" }, "Eu possível " + (i + 1)), h("button", { class: "icon", "aria-label": "Remover", onclick: () => { f.eus_possiveis.splice(i, 1); drawEus(); saveSec("fulfillment", 50); } }, "×")),
-        fieldEl("Caminho", e, "nome", "fulfillment"),
-        (() => { const out = h("span", { class: "pill sol num" }, String(e.atracao ?? 5)); const r = h("input", { type: "range", min: 0, max: 10, value: e.atracao ?? 5, "aria-label": "Atração" }); r.addEventListener("input", () => { e.atracao = +r.value; out.textContent = r.value; saveSec("fulfillment", 700); }); return h("div", { class: "field" }, h("div", { class: "row between" }, h("label", { style: "margin:0" }, "Quanto me atrai"), out), r); })(),
-        fieldEl("Evidências que já tenho", e, "evidencias", "fulfillment", { area: true, rows: 2 }),
-        fieldEl("Próximo teste para conhecer melhor", e, "proximo_teste", "fulfillment", { area: true, rows: 2 }),
-      ]);
-      eus.append(c);
-    });
-  };
-  drawEus();
-
-  setApp(
-    secHead("Bússola · Caminhos", "O que <em class=\"mt\">move</em> você", "Ikigai e as perguntas de Roman Krznaric (The School of Life) para entender o que dá sentido ao trabalho. Não é teste com resposta certa: é mapa para conversar."),
-    h("div", { class: "ikigai-wrap" }, h("div", {}, ikCol("amo"), ikCol("mundo")), h("div", { html: ikigaiSVG() }), h("div", {}, ikCol("bom"), ikCol("pago"))),
-    card("Síntese do meu Ikigai", fieldEl(null, ik, "sintese", "ikigai", { area: true, rows: 3, ph: "Onde as quatro esferas se encontram, em uma ou duas frases." }), "sol"),
+  setApp(movHead(1, "Para onde <em class=\"mt\">vou</em>", "A direção que dá sentido aos passos. Não precisa estar pronta: ela se ajusta com o caminho."),
+    card("Frase-bússola", fieldEl(null, p.compass, "frase", "compass", { area: true, rows: 2, ph: "Uma frase que guia as suas escolhas agora." }), "sol"),
     h("div", { class: "grid g2" },
-      card("Os três essenciais", sliders(S.meta.essentials, f.essenciais, "fulfillment", true), "", "Krznaric: trabalho realizador combina sentido, fluxo e liberdade. Dê uma nota de 0 a 10 para como está hoje."),
-      h("div", {}, card("Por que trabalho?", sliders(S.meta.motives, f.motivos, "fulfillment", false), "", "Os cinco motivos clássicos de escolha de carreira. Quanto pesa cada um para você hoje?"),
-        card("Meus valores", listEl(f.valores, "fulfillment", { ph: "Um valor inegociável" })))),
-    h("div", { class: "sec-head" }, h("div", {}, h("span", { class: "over" }, "Eus possíveis"), h("h2", {}, "Carreiras que poderiam ser suas"), h("p", { class: "muted" }, "Em vez de escolher uma única vocação, liste os caminhos possíveis e compare com evidências reais. Agir antes de decidir.")),
-      h("button", { onclick: () => { f.eus_possiveis.push({ id: uid8(), nome: "", atracao: 5, evidencias: "", proximo_teste: "" }); drawEus(); saveSec("fulfillment", 50); } }, "+ Novo caminho")),
-    eus);
+      card("Visão de longo prazo", fieldEl(null, ru, "visao", "rumo", { area: true, rows: 6, ph: "Como você quer viver e trabalhar daqui a alguns anos?" })),
+      card("Horizonte de 1 ano", fieldEl(null, ru, "um_ano", "rumo", { area: true, rows: 6, ph: "Onde você quer estar em 12 meses?" }))),
+    h("div", { class: "grid g2" },
+      card("Termômetro do equilíbrio", sliders, "", "Como está cada parte hoje, de 0 a 10. É ela que mostra o que precisa mudar."),
+      h("div", {}, card(null, [h("span", { class: "over" }, "Seu equilíbrio hoje"), summary], "verde"),
+        card("Lembrete para mim", fieldEl(null, p.compass, "lembrete", "compass", { area: true, rows: 3, ph: "Uma frase para reler quando bater a dúvida." }), "creme"))));
 }
 
-function pageCanvas() {
-  const p = S.cur.plan;
-  const cv = h("div", { class: "canvas" });
-  S.meta.canvas.forEach((c) => {
-    const ta = h("textarea", { value: p.canvas[c.key] || "", "aria-label": c.name });
-    ta.addEventListener("input", () => { p.canvas[c.key] = ta.value; saveSec("canvas", 800); });
-    cv.append(h("div", { class: "cv cv-" + c.key }, h("h4", {}, c.name), h("p", { class: "hint" }, c.hint), ta));
-  });
-
-  const exps = h("div", { class: "grid g2" });
-  const STATUS = ["planejado", "em andamento", "concluído"];
-  const drawExps = () => {
-    exps.innerHTML = "";
-    const list = entries("experiment");
-    if (!list.length) exps.append(h("p", { class: "muted" }, "Nenhum experimento ainda."));
-    list.slice().reverse().forEach((e) => {
-      const d = e.data;
-      const save = () => api("PUT", `/api/entries/${e.id}`, { data: d }).then(flashSaved).catch((er) => toast(er.message, true));
-      let t;
-      const fld = (lab, key, area) => { const i = h(area ? "textarea" : "input", { value: d[key] || "", rows: 2 }); i.addEventListener("input", () => { d[key] = i.value; clearTimeout(t); t = setTimeout(save, 800); }); return h("div", { class: "field" }, h("label", {}, lab), i); };
-      const sel = h("select", { "aria-label": "Status" }, STATUS.map((s) => h("option", { value: s, selected: d.status === s ? true : null }, s)));
-      sel.addEventListener("change", () => { d.status = sel.value; save(); });
-      exps.append(card(null, [h("div", { class: "row between" }, h("span", { class: "pill " + (d.status === "concluído" ? "verde" : d.status === "em andamento" ? "sol" : "") }, d.status || "planejado"),
-        h("button", { class: "icon", "aria-label": "Excluir", onclick: async () => { if (!confirm("Excluir este experimento?")) return; await api("DELETE", `/api/entries/${e.id}`); S.cur.entries = S.cur.entries.filter((x) => x.id !== e.id); drawExps(); } }, "×")),
-        fld("Possibilidade", "possibilidade"), fld("Hipótese", "hipotese", true), fld("Ação", "acao", true), fld("Métrica", "metrica"), fld("Aprendizado", "aprendizado", true), h("div", { class: "field" }, h("label", {}, "Status"), sel)]));
-    });
+function pageRota() {
+  const p = S.cur.plan, ro = p.rota;
+  const wrap = h("div", { class: "grid g3" });
+  const propBox = h("div", {});
+  const drawProp = () => {
+    const pr = ro.caminhos.find((c) => c.principal);
+    propBox.innerHTML = "";
+    propBox.append(card(pr ? `Proposta da rota: ${pr.nome || "sem nome"}` : "Proposta da rota principal", [
+      h("div", { class: "grid g3" }, fieldEl("O valor que eu entrego", ro.proposta, "valor", "rota", { area: true, rows: 4, ph: "Em uma frase: o que só você entrega desse jeito." }),
+        fieldEl("Para quem", ro.proposta, "para_quem", "rota", { area: true, rows: 4, ph: "Empresas, áreas, pessoas ou causas." }),
+        fieldEl("Por quais canais", ro.proposta, "canais", "rota", { area: true, rows: 4, ph: "Como as oportunidades chegam até você." }))], "sol", pr ? null : "Marque um caminho como rota principal."));
   };
-  drawExps();
-  const addExp = async () => {
-    const e = await api("POST", `/api/plan/${U()}/entries`, { kind: "experiment", data: { possibilidade: "", hipotese: "", acao: "", metrica: "", aprendizado: "", status: "planejado" } });
-    S.cur.entries.push(e); drawExps();
-  };
-
-  setApp(
-    secHead("Canvas · Conhecimento", "Seu <em class=\"mt\">canvas</em> de carreira", "Inspirado no Lean Growth Canvas: olhe para a sua carreira como um projeto que cresce por ciclos de hipótese, teste e aprendizado."),
-    cv,
-    h("div", { class: "sec-head", style: "margin-top:36px" }, h("div", {}, h("span", { class: "over" }, "Experimentos"), h("h2", {}, "Testar antes de decidir"), h("p", { class: "muted" }, "Cada experimento é pequeno: uma hipótese, uma ação, uma métrica e o que você aprendeu.")),
-      h("button", { onclick: addExp }, "+ Novo experimento")),
-    exps);
-}
-
-function pageMetas() {
-  const p = S.cur.plan;
-  const wrap = h("div", {});
   const draw = () => {
     wrap.innerHTML = "";
-    if (!p.okrs.length) wrap.append(h("p", { class: "muted" }, "Nenhum objetivo ainda."));
-    p.okrs.forEach((o, i) => {
-      const krs = h("div", {});
-      const drawKrs = () => {
-        krs.innerHTML = "";
-        (o.krs || []).forEach((k, j) => {
-          const out = h("span", { class: "num pill sol" }, (k.progresso || 0) + "%");
-          const r = h("input", { type: "range", min: 0, max: 100, step: 5, value: k.progresso || 0, "aria-label": "Progresso" });
-          r.addEventListener("input", () => { k.progresso = +r.value; out.textContent = r.value + "%"; saveSec("okrs", 700); });
-          const tx = h("input", { value: k.texto, placeholder: "Resultado-chave mensurável" });
-          tx.addEventListener("input", () => { k.texto = tx.value; saveSec("okrs", 800); });
-          krs.append(h("div", { class: "field", style: "border-left:4px solid var(--broto);padding-left:12px" },
-            h("div", { class: "row", style: "flex-wrap:nowrap" }, tx, out, h("button", { class: "icon", "aria-label": "Remover", onclick: () => { o.krs.splice(j, 1); drawKrs(); saveSec("okrs", 50); } }, "×")), r));
-        });
-        krs.append(h("button", { class: "sm ghost", onclick: () => { (o.krs = o.krs || []).push({ id: uid8(), texto: "", progresso: 0 }); drawKrs(); } }, "+ Resultado-chave"));
-      };
-      drawKrs();
-      wrap.append(card(null, [h("div", { class: "row between" }, h("span", { class: "over", style: "margin:0" }, "Objetivo " + (i + 1)),
-        h("button", { class: "icon", "aria-label": "Remover objetivo", onclick: () => { if (!confirm("Remover este objetivo?")) return; p.okrs.splice(i, 1); draw(); saveSec("okrs", 50); } }, "×")),
-        fieldEl("Objetivo", o, "objetivo", "okrs"), fieldEl("Por que importa", o, "descricao", "okrs", { area: true, rows: 2 }), h("label", {}, "Resultados-chave"), krs]));
+    ro.caminhos.forEach((c, i) => {
+      const ad = h("div", { class: "display", style: "font-size:2.6rem;color:var(--floresta);line-height:1" }, lensAvg(c) + "%");
+      const lens = S.meta.lentes.map((l) => {
+        const out = h("span", { class: "num tiny" }, String(c.lentes[l.key] ?? 5));
+        const r = h("input", { type: "range", min: 0, max: 10, value: c.lentes[l.key] ?? 5, "aria-label": l.name, title: l.hint });
+        r.addEventListener("input", () => { c.lentes[l.key] = +r.value; out.textContent = r.value; ad.textContent = lensAvg(c) + "%"; saveSec("rota", 700); });
+        return h("div", { style: "margin-bottom:6px" }, h("div", { class: "row between small" }, h("span", { title: l.hint }, l.name), out), r);
+      });
+      const radio = h("input", { type: "radio", name: "principal", checked: c.principal ? true : null });
+      radio.addEventListener("change", () => { ro.caminhos.forEach((x) => (x.principal = x === c)); saveSec("rota", 50); draw(); drawProp(); });
+      wrap.append(h("section", { class: "card " + (c.principal ? "rota-on" : "") },
+        h("div", { class: "row between" }, h("span", { class: "over", style: "margin:0" }, "Caminho " + (i + 1)), h("button", { class: "icon", "aria-label": "Remover caminho", onclick: () => { if (!confirm("Remover este caminho?")) return; ro.caminhos.splice(i, 1); saveSec("rota", 50); draw(); drawProp(); } }, "×")),
+        fieldEl(null, c, "nome", "rota", { ph: "Nome do caminho" }),
+        h("div", { class: "row", style: "gap:10px;margin-bottom:10px" }, ad, h("span", { class: "small muted" }, "de aderência")), ...lens,
+        fieldEl("Evidências e próximos testes", c, "notas", "rota", { area: true, rows: 3 }),
+        h("label", { class: "row", style: "gap:8px;font-weight:700;margin:0" }, radio, "Esta é a minha rota principal")));
     });
+    if (ro.caminhos.length < 3) wrap.append(h("button", { class: "card ghost", style: "min-height:200px;justify-content:center;font-size:1rem", onclick: () => { ro.caminhos.push({ id: uid8(), nome: "", lentes: { move: 5, sei: 5, precisa: 5, paga: 5, ancoras: 5 }, notas: "", principal: !ro.caminhos.length }); saveSec("rota", 50); draw(); drawProp(); } }, "+ Novo caminho possível"));
   };
-  draw();
-  setApp(
-    secHead("Metas & OKRs · Objetivos", "Metas que <em class=\"mt\">cabem na vida</em>", "Objetivos do ciclo com resultados-chave. Revise uma vez por semana, sem transformar acompanhamento em cobrança.",
-      h("button", { onclick: () => { p.okrs.push({ id: uid8(), objetivo: "", descricao: "", krs: [] }); draw(); saveSec("okrs", 50); } }, "+ Objetivo")),
-    h("div", { class: "grid g2" }, wrap, h("div", {},
-      card("Próximos passos", listEl(p.next_steps, "next_steps", { check: true, ph: "Novo passo",
-        extra: (it) => { const d = h("input", { type: "date", value: it.prazo || "", style: "width:150px", "aria-label": "Prazo" }); d.addEventListener("change", () => { it.prazo = d.value; saveSec("next_steps", 100); }); return d; } }), "sol"))));
+  draw(); drawProp();
+  setApp(movHead(2, "Por <em class=\"mt\">onde</em>", "Até 3 caminhos possíveis, comparados pelas mesmas lentes. A aderência ajuda a conversar, não decide por você."),
+    h("p", { class: "small muted", style: "margin:-6px 0 16px" }, "Lentes: " + S.meta.lentes.map((l) => `${l.name} (${l.hint.toLowerCase().replace(/\.$/, "")})`).join(" · ") + "."),
+    wrap, propBox);
 }
 
-function pageRotina() {
+function pageRitmo() {
   const p = S.cur.plan;
-  const days = lastDays(14);
-  const wd = ["D", "S", "T", "Q", "Q", "S", "S"];
+  const tabs = [["metas", "Metas e passos"], ["rotina", "Hábitos e check-in"], ["vitorias", "Vitórias"]];
+  let cur = S._ritmoTab || "metas";
+  const body = h("div", {});
+  const nav = h("nav", { class: "tabs", style: "margin-bottom:18px;border-bottom:1px solid var(--nevoa)" });
+  const go = (k) => { cur = S._ritmoTab = k; nav.innerHTML = ""; tabs.forEach(([t, l]) => nav.append(h("a", { href: "javascript:void 0", class: t === k ? "on" : "", onclick: () => go(t) }, l))); body.innerHTML = ""; body.append(...({ metas: ritmoMetas, rotina: ritmoRotina, vitorias: ritmoVitorias }[k])()); };
+  setApp(movHead(3, "Como eu <em class=\"mt\">avanço</em>", "Poucas metas, passos pequenos e uma rotina possível. Sem transformar acompanhamento em cobrança."), nav, body);
+  go(cur);
+}
+
+function ritmoMetas() {
+  const p = S.cur.plan;
+  const metas = h("div", { class: "grid g3" });
+  const drawM = () => {
+    metas.innerHTML = "";
+    p.okrs.forEach((o, i) => {
+      const krs = h("div", {});
+      const drawK = () => { krs.innerHTML = ""; (o.krs || []).forEach((k, j) => {
+        const out = h("span", { class: "num pill sol" }, (k.progresso || 0) + "%");
+        const r = h("input", { type: "range", min: 0, max: 100, step: 5, value: k.progresso || 0, "aria-label": "Progresso" });
+        r.addEventListener("input", () => { k.progresso = +r.value; out.textContent = r.value + "%"; saveSec("okrs", 700); });
+        const tx = h("input", { value: k.texto, placeholder: "Como vou medir" }); tx.addEventListener("input", () => { k.texto = tx.value; saveSec("okrs", 800); });
+        krs.append(h("div", { class: "field", style: "border-left:4px solid var(--broto);padding-left:10px" }, h("div", { class: "row", style: "flex-wrap:nowrap" }, tx, out, h("button", { class: "icon", "aria-label": "Remover", onclick: () => { o.krs.splice(j, 1); drawK(); saveSec("okrs", 50); } }, "×")), r)); });
+        krs.append(h("button", { class: "sm ghost", onclick: () => { (o.krs = o.krs || []).push({ id: uid8(), texto: "", progresso: 0 }); drawK(); } }, "+ Medida")); };
+      drawK();
+      metas.append(card(null, [h("div", { class: "row between" }, h("span", { class: "over", style: "margin:0" }, "Meta " + (i + 1)), h("button", { class: "icon", "aria-label": "Remover meta", onclick: () => { if (!confirm("Remover esta meta?")) return; p.okrs.splice(i, 1); drawM(); saveSec("okrs", 50); } }, "×")),
+        fieldEl(null, o, "objetivo", "okrs", { ph: "O que quero alcançar neste ciclo" }), fieldEl(null, o, "descricao", "okrs", { area: true, rows: 2, ph: "Por que importa" }), krs]));
+    });
+    if (p.okrs.length < 3) metas.append(h("button", { class: "ghost", onclick: () => { p.okrs.push({ id: uid8(), objetivo: "", descricao: "", krs: [] }); drawM(); saveSec("okrs", 50); } }, "+ Meta (até 3)"));
+  };
+  drawM();
+
+  const board = h("div", { class: "grid g3" });
+  const drawB = () => {
+    board.innerHTML = "";
+    PSTAT.forEach((stt, si) => {
+      const col = h("div", { class: "kcol" }, h("h4", {}, stt === "a fazer" ? "A fazer" : stt === "fazendo" ? "Fazendo" : "Feito"));
+      passos().filter((x) => (x.data.status || "a fazer") === stt).forEach((x) => {
+        const mv = async (d) => { x.data.status = PSTAT[si + d]; await api("PUT", `/api/entries/${x.id}`, { data: x.data }); if (x.data.status === "feito" && !x.data.aprendizado) passoForm(x, drawB, true); drawB(); };
+        col.append(h("div", { class: "kcard" }, h("p", { style: "margin:0 0 4px;font-weight:600" }, x.data.acao || "(sem descrição)"),
+          x.data.hipotese ? h("p", { class: "tiny muted", style: "margin:0" }, "Hipótese: " + x.data.hipotese) : null,
+          x.data.prazo ? h("p", { class: "tiny muted", style: "margin:0" }, "Até " + fmtDate(x.data.prazo)) : null,
+          x.data.aprendizado ? h("p", { class: "tiny", style: "margin:4px 0 0" }, "✦ " + x.data.aprendizado) : null,
+          h("div", { class: "row", style: "gap:4px;margin-top:8px" }, si > 0 ? h("button", { class: "sm ghost", "aria-label": "Voltar etapa", onclick: () => mv(-1) }, "←") : null, si < 2 ? h("button", { class: "sm", onclick: () => mv(1) }, si === 0 ? "Começar →" : "Feito ✓") : null,
+            h("button", { class: "sm ghost", onclick: () => passoForm(x, drawB) }, "Editar"))));
+      });
+      board.append(col);
+    });
+  };
+  drawB();
+  return [h("div", { class: "row between", style: "margin-bottom:6px" }, h("h3", { style: "margin:0" }, "Passos"), h("button", { class: "sm", onclick: () => passoForm(null, drawB) }, "+ Novo passo")),
+    h("p", { class: "small muted" }, "Cada passo é um pequeno experimento: uma ação, o que você espera descobrir e o que aprendeu."), board,
+    h("h3", { style: "margin-top:32px" }, "Metas do ciclo"), metas];
+}
+
+function passoForm(x, after, onlyLearn) {
+  const d = x ? { ...x.data } : { acao: "", hipotese: "", prazo: "", aprendizado: "", status: "a fazer" };
+  const f = (lab, k, area, type, ph) => { const i = h(area ? "textarea" : "input", { value: d[k] || "", rows: 3, type: type || null, placeholder: ph || "" }); i.addEventListener("input", () => (d[k] = i.value)); return h("div", { class: "field" }, h("label", {}, lab), i); };
+  const box = h("div", {}, h("h2", {}, onlyLearn ? "Passo feito! O que você aprendeu?" : x ? "Editar passo" : "Novo passo"),
+    onlyLearn ? null : f("Ação", "acao", false, null, "Ex.: comparar uma vaga com o meu currículo"),
+    onlyLearn ? null : f("O que espero descobrir (opcional)", "hipotese", true, null, "Ex.: que já comprovo a maior parte dos requisitos"),
+    onlyLearn ? null : f("Prazo (opcional)", "prazo", false, "date"),
+    f("O que aprendi", "aprendizado", true),
+    h("div", { class: "row" }, h("button", { onclick: async () => {
+      if (!d.acao.trim()) return toast("Descreva a ação.", true);
+      try { if (x) { const r = await api("PUT", `/api/entries/${x.id}`, { data: d }); Object.assign(x, r); } else S.cur.entries.push(await api("POST", `/api/plan/${U()}/entries`, { kind: "experiment", data: d })); m.close(); after(); }
+      catch (e) { toast(e.message, true); } } }, "Salvar"),
+      h("button", { class: "ghost", onclick: () => m.close() }, onlyLearn ? "Depois" : "Cancelar"),
+      x && !onlyLearn ? h("button", { class: "danger", onclick: async () => { if (!confirm("Excluir este passo?")) return; await api("DELETE", `/api/entries/${x.id}`); S.cur.entries = S.cur.entries.filter((e) => e.id !== x.id); m.close(); after(); } }, "Excluir") : null));
+  const m = modal(box);
+}
+
+function ritmoRotina() {
+  const p = S.cur.plan;
+  const days = lastDays(7), wd = ["D", "S", "T", "Q", "Q", "S", "S"];
   const tbl = h("table", { class: "habits" });
-  const drawTbl = () => {
-    const marks = entries("habit_mark");
-    tbl.innerHTML = "";
+  const drawT = () => {
+    const marks = entries("habit_mark"); tbl.innerHTML = "";
     tbl.append(h("tr", {}, h("th", {}, "Hábito"), days.map((d) => h("th", { class: "tiny muted" }, wd[new Date(d + "T12:00").getDay()], h("br"), d.slice(8))), h("th", { class: "tiny" }, "Semana")));
     p.habits.forEach((hb) => {
-      const tr = h("tr", {}, h("td", {}, hb.nome));
-      days.forEach((d) => {
-        const on = marks.some((m) => m.data.habit_id === hb.id && m.data.date === d);
+      const tr = h("tr", {}, h("td", {}, hb.nome || hb.texto));
+      days.forEach((d) => { const on = marks.some((m) => m.data.habit_id === hb.id && m.data.date === d);
         tr.append(h("td", {}, h("button", { class: `cell ${on ? "on" : ""} ${d === todayISO() ? "today" : ""}`, "aria-label": `${hb.nome} em ${fmtDate(d)}`, "aria-pressed": on ? "true" : "false",
-          onclick: async () => { const r = await api("POST", `/api/plan/${U()}/entries`, { kind: "habit_mark", data: { habit_id: hb.id, date: d } }); if (r.removed) S.cur.entries = S.cur.entries.filter((x) => x.id !== r.removed); else S.cur.entries.push(r); drawTbl(); } })));
-      });
-      const n = marks.filter((m) => m.data.habit_id === hb.id && days.slice(-7).includes(m.data.date)).length;
-      tr.append(h("td", { class: "num small" }, `${n}/${hb.meta_semana}`));
+          onclick: async () => { const r = await api("POST", `/api/plan/${U()}/entries`, { kind: "habit_mark", data: { habit_id: hb.id, date: d } }); if (r.removed) S.cur.entries = S.cur.entries.filter((x) => x.id !== r.removed); else S.cur.entries.push(r); drawT(); } }))); });
+      tr.append(h("td", { class: "num small" }, `${marks.filter((m) => m.data.habit_id === hb.id && days.includes(m.data.date)).length}/${hb.meta_semana}`));
       tbl.append(tr);
     });
   };
-  drawTbl();
-  const habList = listEl(p.habits, "habits", { ph: "Novo hábito", onChange: drawTbl, defaults: () => ({ meta_semana: 3 }),
-    extra: (it) => { it.nome = it.nome || it.texto; const n = h("input", { type: "number", min: 1, max: 7, value: it.meta_semana || 3, style: "width:70px", title: "Vezes por semana", "aria-label": "Vezes por semana" }); n.addEventListener("input", () => { it.meta_semana = +n.value || 1; saveSec("habits", 600); drawTbl(); }); return n; } });
-  // hábitos usam "nome"; a lista edita "texto": mantemos os dois em sincronia
   p.habits.forEach((x) => { if (x.texto == null) x.texto = x.nome; });
-  habList.addEventListener("input", () => { p.habits.forEach((x) => (x.nome = x.texto)); drawTbl(); });
-  habList.addEventListener("click", () => setTimeout(() => { p.habits.forEach((x) => (x.nome = x.texto || x.nome)); drawTbl(); }, 0));
+  drawT();
+  const habList = listEl(p.habits, "habits", { ph: "Novo hábito", onChange: drawT, defaults: () => ({ meta_semana: 3 }),
+    extra: (it) => { it.nome = it.nome || it.texto; const n = h("input", { type: "number", min: 1, max: 7, value: it.meta_semana || 3, style: "width:64px", title: "Vezes por semana", "aria-label": "Vezes por semana" }); n.addEventListener("input", () => { it.meta_semana = +n.value || 1; saveSec("habits", 600); drawT(); }); return n; } });
+  habList.addEventListener("input", () => { p.habits.forEach((x) => (x.nome = x.texto)); drawT(); });
 
-  // Check-in
   const ck = { data: todayISO(), energia: 3, clareza: 3, avancei: "", travou: "", proximo: "" };
-  const scale = (key, lab) => { const out = h("span", { class: "pill sol num" }, "3"); const r = h("input", { type: "range", min: 1, max: 5, value: 3, "aria-label": lab }); r.addEventListener("input", () => { ck[key] = +r.value; out.textContent = r.value; }); return h("div", { class: "field" }, h("div", { class: "row between" }, h("label", { style: "margin:0" }, lab), out), r); };
-  const txt = (key, lab) => { const t = h("textarea", { rows: 2 }); t.addEventListener("input", () => (ck[key] = t.value)); return h("div", { class: "field" }, h("label", {}, lab), t); };
-  const form = card("Check-in", [h("p", { class: "hint" }, "Breve, antes ou depois de cada sessão, ou quando quiser."),
-    h("div", { class: "grid g2" }, scale("energia", "Energia (1 a 5)"), scale("clareza", "Clareza de direção (1 a 5)")),
-    txt("avancei", "O que avancei"), txt("travou", "O que travou"), txt("proximo", "Meu próximo passo"),
-    h("button", { onclick: async (ev) => { ev.target.disabled = true; try { const e = await api("POST", `/api/plan/${U()}/entries`, { kind: "checkin", data: { ...ck } }); S.cur.entries.push(e); toast("Check-in registrado"); route(); } catch (er) { toast(er.message, true); ev.target.disabled = false; } } }, "Registrar check-in")], "sol");
-
+  const scale = (k, lab) => { const out = h("span", { class: "pill sol num" }, "3"); const r = h("input", { type: "range", min: 1, max: 5, value: 3, "aria-label": lab }); r.addEventListener("input", () => { ck[k] = +r.value; out.textContent = r.value; }); return h("div", { class: "field" }, h("div", { class: "row between" }, h("label", { style: "margin:0" }, lab), out), r); };
+  const txt = (k, lab) => { const t = h("textarea", { rows: 2 }); t.addEventListener("input", () => (ck[k] = t.value)); return h("div", { class: "field" }, h("label", {}, lab), t); };
   const cks = entries("checkin").slice().reverse();
-  const hist = card("Histórico", cks.length ? [sparkline(cks.slice(0, 20).reverse()), h("div", { class: "timeline", style: "margin-top:16px" }, cks.slice(0, 12).map((c) =>
-    h("div", { class: "it" }, h("div", { class: "row between" }, h("strong", { class: "small" }, fmtDate(c.data.data || c.created_at)), h("span", { class: "tiny muted" }, `energia ${c.data.energia} · clareza ${c.data.clareza}`),
-      h("button", { class: "icon", "aria-label": "Excluir", onclick: async () => { if (!confirm("Excluir este check-in?")) return; await api("DELETE", `/api/entries/${c.id}`); S.cur.entries = S.cur.entries.filter((x) => x.id !== c.id); route(); } }, "×")),
-      c.data.avancei ? h("p", { class: "small", style: "margin:2px 0" }, "✓ " + c.data.avancei) : null,
-      c.data.travou ? h("p", { class: "small muted", style: "margin:2px 0" }, "⚑ " + c.data.travou) : null,
-      c.data.proximo ? h("p", { class: "small", style: "margin:2px 0" }, "→ " + c.data.proximo) : null)))]
-    : h("p", { class: "muted" }, "Seus check-ins aparecem aqui."));
+  return [card("Hábitos da semana", [h("div", { class: "scroll-x" }, tbl), h("details", { style: "margin-top:12px" }, h("summary", { class: "small", style: "cursor:pointer;font-weight:700" }, "Editar hábitos"), habList)]),
+    h("div", { class: "grid g2" },
+      card("Check-in", [h("div", { class: "grid g2" }, scale("energia", "Energia (1 a 5)"), scale("clareza", "Clareza (1 a 5)")), txt("avancei", "O que avancei"), txt("travou", "O que travou"), txt("proximo", "Meu próximo passo"),
+        h("button", { onclick: async (ev) => { ev.target.disabled = true; try { S.cur.entries.push(await api("POST", `/api/plan/${U()}/entries`, { kind: "checkin", data: { ...ck } })); toast("Check-in registrado"); S._ritmoTab = "rotina"; route(); } catch (e) { toast(e.message, true); ev.target.disabled = false; } } }, "Registrar check-in")], "sol"),
+      card("Últimos check-ins", cks.length ? [sparkline(cks.slice(0, 20).reverse()), ...cks.slice(0, 5).map((c) => h("p", { class: "small", style: "margin:10px 0 0" }, h("strong", {}, fmtDate(c.data.data || c.created_at) + ": "), c.data.avancei || c.data.proximo || "", " ", h("span", { class: "tiny muted" }, `(energia ${c.data.energia}, clareza ${c.data.clareza})`)))] : h("p", { class: "muted" }, "Seus check-ins aparecem aqui.")))];
+}
 
-  setApp(
-    secHead("Rotina · Hábitos e check-ins", "Pequenos passos, <em class=\"mt\">todo dia</em>", "Marque os hábitos nos dias em que eles aconteceram. Clique de novo para desmarcar."),
-    card("Marcações dos últimos 14 dias", h("div", { class: "scroll-x" }, tbl)),
-    h("div", { class: "grid g2" }, h("div", {}, form, card("Meus hábitos", habList, "", "Nome e quantas vezes por semana.")), hist));
+function ritmoVitorias() {
+  const w = { tipo: "vitoria", texto: "", data: todayISO() };
+  const sel = h("select", {}, h("option", { value: "vitoria" }, "Vitória"), h("option", { value: "aprendizado" }, "Aprendizado")); sel.addEventListener("change", () => (w.tipo = sel.value));
+  const tx = h("textarea", { rows: 2, placeholder: "Uma conquista, uma conversa boa, algo que você entendeu sobre si." }); tx.addEventListener("input", () => (w.texto = tx.value));
+  const wins = entries("win").slice().reverse();
+  const refs = entries("library").slice().reverse();
+  const ref = { titulo: "", link: "", tipo: "referência", status: "guardado", nota: "" };
+  const rt = h("input", { placeholder: "Livro, artigo, vaga, curso..." }); rt.addEventListener("input", () => (ref.titulo = rt.value));
+  const rl = h("input", { placeholder: "Link (opcional)", type: "url" }); rl.addEventListener("input", () => (ref.link = rl.value));
+  return [h("div", { class: "grid g2" },
+    card("Vitórias e aprendizados", [h("div", { class: "row", style: "flex-wrap:nowrap" }, sel, h("button", { onclick: async () => { if (!w.texto.trim()) return toast("Escreva o registro.", true); S.cur.entries.push(await api("POST", `/api/plan/${U()}/entries`, { kind: "win", data: { ...w } })); S._ritmoTab = "vitorias"; route(); } }, "Registrar")), h("div", { style: "margin:8px 0 18px" }, tx),
+      wins.length ? h("div", { class: "timeline" }, wins.map((e) => h("div", { class: "it " + (e.data.tipo === "vitoria" ? "win" : "") }, h("div", { class: "row between" }, h("span", { class: "tiny muted" }, fmtDate(e.data.data || e.created_at)),
+        h("button", { class: "icon", "aria-label": "Excluir", onclick: async () => { if (!confirm("Excluir?")) return; await api("DELETE", `/api/entries/${e.id}`); S.cur.entries = S.cur.entries.filter((x) => x.id !== e.id); S._ritmoTab = "vitorias"; route(); } }, "×")), h("p", { style: "margin:2px 0 0" }, e.data.texto)))) : h("p", { class: "muted" }, "Nenhum registro ainda.")]),
+    card("Referências", [h("div", { class: "grid g2" }, rt, rl), h("div", { style: "margin:8px 0 14px" }, h("button", { class: "sm", onclick: async () => { if (!ref.titulo.trim()) return toast("Informe o título.", true); S.cur.entries.push(await api("POST", `/api/plan/${U()}/entries`, { kind: "library", data: { ...ref } })); S._ritmoTab = "vitorias"; route(); } }, "Guardar")),
+      refs.length ? h("ul", { class: "elist" }, refs.map((e) => h("li", {}, h("span", { class: "dot" }), h("div", { class: "t" }, /^https?:\/\//.test(e.data.link || "") ? h("a", { href: e.data.link, target: "_blank", rel: "noopener" }, e.data.titulo) : e.data.titulo),
+        h("button", { class: "icon", "aria-label": "Excluir", onclick: async () => { await api("DELETE", `/api/entries/${e.id}`); S.cur.entries = S.cur.entries.filter((x) => x.id !== e.id); S._ritmoTab = "vitorias"; route(); } }, "×")))) : h("p", { class: "muted small" }, "O que você quer ler, rever ou guardar.")], "creme"))];
 }
 
 function sparkline(list) {
@@ -495,17 +496,25 @@ function pageSessoes() {
     const note = h("textarea", { rows: 3, value: d.mentee_note || "", placeholder: "O que ficou para mim desta sessão?" });
     let t; note.addEventListener("input", () => { d.mentee_note = note.value; clearTimeout(t); t = setTimeout(() => api("PUT", `/api/entries/${s.id}`, { data: d }).then(flashSaved).catch((e) => toast(e.message, true)), 800); });
     box.append(card(null, [
-      h("div", { class: "row between" }, h("div", { class: "row" }, h("span", { class: "pill verde" }, "Sessão " + (d.numero || "")), d.etapa ? h("span", { class: "pill sol" }, `${d.etapa} · ${stageName(d.etapa)}`) : null, d.data ? h("span", { class: "tiny muted" }, fmtDate(d.data)) : null),
+      h("div", { class: "row between" }, h("div", { class: "row" }, h("span", { class: "pill verde" }, "Sessão " + (d.numero || "")), mentor && d.etapa ? h("span", { class: "pill sol" }, `${d.etapa} · ${stageName(d.etapa)}`) : null, d.data ? h("span", { class: "tiny muted" }, fmtDate(d.data)) : null),
         mentor ? h("div", { class: "row" }, h("button", { class: "sm ghost", onclick: () => sessionForm(s) }, "Editar"), h("button", { class: "sm danger", onclick: async () => { if (!confirm("Excluir esta sessão?")) return; await api("DELETE", `/api/entries/${s.id}`); S.cur.entries = S.cur.entries.filter((x) => x.id !== s.id); route(); } }, "Excluir")) : null),
       h("h2", { style: "margin-top:10px" }, d.titulo || ""),
-      d.foco ? h("p", {}, h("strong", {}, "Foco: "), d.foco) : null,
-      d.notas ? h("p", {}, h("strong", {}, "Registro: "), d.notas) : null,
-      d.combinados ? h("p", {}, h("strong", {}, "Combinados: "), d.combinados) : null,
+      d.foco ? h("p", { style: "white-space:pre-line" }, h("strong", {}, "Foco: "), d.foco) : null,
+      d.notas ? h("p", { style: "white-space:pre-line" }, h("strong", {}, "Registro: "), d.notas) : null,
+      d.combinados ? h("p", { style: "white-space:pre-line" }, h("strong", {}, "Combinados: "), d.combinados) : null,
       d.avaliacao != null && d.avaliacao !== "" ? h("p", { class: "small" }, h("strong", {}, "Avaliação da sessão: "), d.avaliacao + "/10") : null,
+      mentor && d.privado ? h("div", { class: "card creme", style: "padding:12px 14px;margin:8px 0 0;white-space:pre-line" }, h("strong", { class: "small" }, "🔒 Nota privada do mentor (o mentorado não vê): "), h("span", { class: "small" }, d.privado)) : null,
       h("div", { class: "field", style: "margin-top:10px" }, h("label", {}, mentor ? "Reflexão do mentorado" : "Minha reflexão"), note)]));
   });
   if (!list.length) box.append(h("p", { class: "muted" }, mentor ? "Nenhuma sessão registrada ainda." : "Seu mentor registra aqui cada encontro. Você pode deixar a sua reflexão em cada um."));
-  setApp(secHead("Sessões · Mentoria", "Registro das <em class=\"mt\">sessões</em>", "O que foi conversado, o foco de cada encontro e os combinados.", mentor ? h("button", { onclick: () => sessionForm(null) }, "+ Registrar sessão") : null), box);
+  let stageBox = null;
+  if (mentor) {
+    const pr = S.cur.plan.program;
+    const et = h("select", { style: "width:auto" }, S.meta.stages.map((st) => h("option", { value: st.key, selected: st.key === pr.etapa ? true : null }, `${st.key} · ${st.name}`)));
+    et.addEventListener("change", () => { pr.etapa = et.value; saveSec("program", 50); });
+    stageBox = card(null, h("div", { class: "row between" }, h("div", {}, h("strong", {}, "Trilha ROCKET (visível só para mentores)"), h("p", { class: "small muted", style: "margin:0" }, "Em que etapa da condução esta pessoa está.")), et), "creme");
+  }
+  setApp(secHead("Sessões · Mentoria", "Registro das <em class=\"mt\">sessões</em>", "O que foi conversado, o foco de cada encontro e os combinados.", mentor ? h("button", { onclick: () => sessionForm(null) }, "+ Registrar sessão") : null), stageBox, box);
 }
 
 function sessionForm(s) {
@@ -515,7 +524,7 @@ function sessionForm(s) {
   et.addEventListener("change", () => (d.etapa = et.value));
   const box = h("div", {}, h("h2", {}, s ? "Editar sessão" : "Registrar sessão"),
     h("div", { class: "grid g3" }, f("Número", "numero", "number"), h("div", { class: "field" }, h("label", {}, "Etapa"), et), f("Data", "data", "date")),
-    f("Título", "titulo"), f("Foco", "foco", null, true), f("Registro da conversa", "notas", null, true), f("Combinados", "combinados", null, true), f("Avaliação da sessão (0 a 10)", "avaliacao", "number"),
+    f("Título", "titulo"), f("Foco", "foco", null, true), f("Registro da conversa", "notas", null, true), f("Combinados", "combinados", null, true), f("Avaliação da sessão (0 a 10)", "avaliacao", "number"), f("🔒 Nota privada do mentor (o mentorado não vê)", "privado", null, true),
     h("div", { class: "row" }, h("button", { onclick: async () => {
       try {
         if (s) { const r = await api("PUT", `/api/entries/${s.id}`, { data: d }); Object.assign(s, r); }
@@ -524,40 +533,6 @@ function sessionForm(s) {
       } catch (e) { toast(e.message, true); }
     } }, "Salvar"), h("button", { class: "ghost", onclick: () => m.close() }, "Cancelar")));
   const m = modal(box);
-}
-
-function pageRegistros() {
-  // Vitórias e aprendizados
-  const w = { tipo: "vitoria", texto: "", data: todayISO() };
-  const sel = h("select", {}, h("option", { value: "vitoria" }, "Vitória"), h("option", { value: "aprendizado" }, "Aprendizado"));
-  sel.addEventListener("change", () => (w.tipo = sel.value));
-  const tx = h("textarea", { rows: 2, placeholder: "Uma conquista, uma conversa boa, algo que você entendeu sobre si." });
-  tx.addEventListener("input", () => (w.texto = tx.value));
-  const dt = h("input", { type: "date", value: w.data }); dt.addEventListener("change", () => (w.data = dt.value));
-  const add = h("button", { onclick: async () => { if (!w.texto.trim()) return toast("Escreva o registro.", true); S.cur.entries.push(await api("POST", `/api/plan/${U()}/entries`, { kind: "win", data: { ...w } })); route(); } }, "Registrar");
-  const wins = entries("win").slice().reverse();
-  const vit = card("Vitórias & aprendizados", [h("div", { class: "grid g3" }, h("div", { class: "field" }, h("label", {}, "Tipo"), sel), h("div", { class: "field" }, h("label", {}, "Data"), dt), h("div", {})), tx, h("div", { style: "margin:10px 0 20px" }, add),
-    wins.length ? h("div", { class: "timeline" }, wins.map((e) => h("div", { class: "it " + (e.data.tipo === "vitoria" ? "win" : "") },
-      h("div", { class: "row between" }, h("div", { class: "row" }, h("span", { class: "pill " + (e.data.tipo === "vitoria" ? "sol" : "") }, e.data.tipo === "vitoria" ? "Vitória" : "Aprendizado"), h("span", { class: "tiny muted" }, fmtDate(e.data.data || e.created_at))),
-        h("button", { class: "icon", "aria-label": "Excluir", onclick: async () => { if (!confirm("Excluir este registro?")) return; await api("DELETE", `/api/entries/${e.id}`); S.cur.entries = S.cur.entries.filter((x) => x.id !== e.id); route(); } }, "×")),
-      h("p", { style: "margin:4px 0 0" }, e.data.texto)))) : h("p", { class: "muted" }, "Nenhum registro ainda.")]);
-
-  // Biblioteca
-  const STATUS = ["quero ler", "lendo", "concluído"];
-  const b = { titulo: "", tipo: "livro", link: "", status: "quero ler", nota: "" };
-  const bi = (k, ph, type) => { const i = h("input", { placeholder: ph, type: type || null }); i.addEventListener("input", () => (b[k] = i.value)); return i; };
-  const tsel = h("select", {}, ["livro", "artigo", "vídeo", "podcast", "curso", "vaga", "outro"].map((t) => h("option", { value: t }, t)));
-  tsel.addEventListener("change", () => (b.tipo = tsel.value));
-  const lib = entries("library").slice().reverse();
-  const table = h("table", { class: "t" }, h("tr", {}, h("th", {}, "Título"), h("th", {}, "Tipo"), h("th", {}, "Status"), h("th", {}, "")),
-    lib.map((e) => { const s = h("select", { "aria-label": "Status" }, STATUS.map((x) => h("option", { value: x, selected: e.data.status === x ? true : null }, x))); s.addEventListener("change", () => { e.data.status = s.value; api("PUT", `/api/entries/${e.id}`, { data: e.data }).then(flashSaved); });
-      return h("tr", {}, h("td", {}, e.data.link ? h("a", { href: /^https?:\/\//.test(e.data.link) ? e.data.link : "#", target: "_blank", rel: "noopener" }, e.data.titulo) : e.data.titulo, e.data.nota ? h("div", { class: "tiny muted" }, e.data.nota) : null), h("td", {}, h("span", { class: "pill" }, e.data.tipo)), h("td", {}, s),
-        h("td", {}, h("button", { class: "icon", "aria-label": "Excluir", onclick: async () => { await api("DELETE", `/api/entries/${e.id}`); S.cur.entries = S.cur.entries.filter((x) => x.id !== e.id); route(); } }, "×"))); }));
-  const bib = card("Biblioteca", [h("div", { class: "grid g2" }, bi("titulo", "Título"), bi("link", "Link (opcional)", "url")), h("div", { class: "grid g2", style: "margin-top:8px" }, tsel, bi("nota", "Por que guardar (opcional)")),
-    h("div", { style: "margin:10px 0 16px" }, h("button", { onclick: async () => { if (!b.titulo.trim()) return toast("Informe o título.", true); S.cur.entries.push(await api("POST", `/api/plan/${U()}/entries`, { kind: "library", data: { ...b } })); route(); } }, "Adicionar")),
-    lib.length ? h("div", { class: "scroll-x" }, table) : h("p", { class: "muted" }, "Livros, artigos, vagas e referências que você quer guardar.")]);
-
-  setApp(secHead("Registros", "Evidências do <em class=\"mt\">caminho</em>", "Vitórias, aprendizados e referências. É daqui que sai a melhor parte do seu livro."), h("div", { class: "grid g2" }, vit, bib));
 }
 
 function pagePerfil() {
@@ -619,6 +594,83 @@ function pagePerfil() {
   mk("link");
 }
 
+/* ─── Âncoras de carreira (Schein) ─── */
+const fmtScore = (v) => (Math.round(v * 10) / 10).toFixed(1).replace(".", ",");
+function anchorRank(res) { return S.meta.anchors.map((a) => ({ ...a, v: res[a.key] || 0 })).sort((a, b) => b.v - a.v); }
+
+function pageAncoras(forceTest) {
+  const A = S.cur.plan.ancoras;
+  if (!forceTest && A && A.resultado) return ancorasResultado(A);
+  const items = S.meta.anchor_items, scale = S.meta.anchor_scale;
+  const ans = {}; let page = 0; const PER = 8, pages = Math.ceil(items.length / PER);
+  const wrap = h("div", {});
+  const prog = h("div", { class: "bar sol", style: "margin:6px 0 18px" }, h("i", { style: "width:0%" }));
+  const count = h("span", { class: "small muted num" });
+  const upd = () => { const n = Object.keys(ans).length; prog.firstChild.style.width = Math.round((n / items.length) * 100) + "%"; count.textContent = `${n} de ${items.length} respondidas`; };
+  const drawPage = () => {
+    wrap.innerHTML = "";
+    items.slice(page * PER, page * PER + PER).forEach((it) => {
+      const row = h("div", { class: "lk" });
+      const btns = h("div", { class: "lk-scale", role: "radiogroup", "aria-label": it.t });
+      scale.forEach((lab, j) => {
+        const v = j + 1;
+        const b = h("button", { class: "lk-b" + (ans[it.i] === v ? " on" : ""), role: "radio", "aria-checked": ans[it.i] === v ? "true" : "false", title: lab, "aria-label": `${v}: ${lab}`,
+          onclick: () => { ans[it.i] = v; $$(".lk-b", btns).forEach((x, xi) => { x.classList.toggle("on", xi === j); x.setAttribute("aria-checked", xi === j ? "true" : "false"); }); upd(); } }, String(v));
+        btns.append(b);
+      });
+      row.append(h("p", { class: "lk-t" }, h("span", { class: "num muted" }, String(it.i + 1).padStart(2, "0") + "  "), it.t), btns);
+      wrap.append(row);
+    });
+    const pageItems = items.slice(page * PER, page * PER + PER);
+    const next = h("button", { onclick: () => {
+      const miss = pageItems.filter((it) => !ans[it.i]);
+      if (miss.length) return toast(`Falta responder ${miss.length} frase(s) desta página.`, true);
+      if (page < pages - 1) { page++; drawPage(); window.scrollTo(0, 0); } else drawDestaques();
+    } }, page < pages - 1 ? "Próximas frases →" : "Continuar →");
+    wrap.append(h("div", { class: "row between", style: "margin-top:18px" }, page > 0 ? h("button", { class: "ghost", onclick: () => { page--; drawPage(); } }, "← Voltar") : h("span", {}), h("span", { class: "small muted" }, `Página ${page + 1} de ${pages}`), next));
+  };
+  const drawDestaques = () => {
+    wrap.innerHTML = "";
+    let pool = items.filter((it) => ans[it.i] === 6);
+    if (pool.length < 3) pool = items.filter((it) => ans[it.i] >= 5);
+    if (pool.length < 3) pool = items.filter((it) => ans[it.i] >= 4);
+    if (pool.length < 3) pool = items.slice().sort((a, b) => ans[b.i] - ans[a.i]).slice(0, 8);
+    const sel = new Set();
+    wrap.append(h("h2", {}, "Agora, escolha as 3 que mais são você"), h("p", { class: "muted" }, "Entre as frases que você marcou mais alto, quais três descrevem você com mais força? Elas ganham peso extra no resultado."),
+      h("div", {}, pool.map((it) => { const c = h("input", { type: "checkbox" }); c.addEventListener("change", () => { if (c.checked) { if (sel.size >= 3) { c.checked = false; return toast("Escolha no máximo 3.", true); } sel.add(it.i); } else sel.delete(it.i); }); return h("label", { class: "row lk-pick", style: "flex-wrap:nowrap;gap:10px;font-weight:500" }, c, it.t); })),
+      h("div", { class: "row", style: "margin-top:18px" }, h("button", { class: "ghost", onclick: () => { page = pages - 1; drawPage(); } }, "← Voltar"),
+        h("button", { class: "sol", onclick: async (ev) => {
+          if (sel.size < 3 && pool.length >= 3) return toast("Escolha 3 frases.", true);
+          ev.target.disabled = true;
+          try { const prevA = S.cur.plan.ancoras && S.cur.plan.ancoras.resultado ? anchorRank(S.cur.plan.ancoras.resultado) : null; const prevAuto = prevA ? `${prevA[0].name} (${prevA[0].short.toLowerCase()}) e ${prevA[1].name} (${prevA[1].short.toLowerCase()}).` : null; S.cur.plan.ancoras = await api("POST", `/api/plan/${U()}/ancoras`, { respostas: ans, destaques: [...sel] }); S.cur.stats.anchor = anchorRank(S.cur.plan.ancoras.resultado)[0].name; if (!prevAuto || S.cur.plan.raiz.nao_abro_mao === prevAuto) S.cur.plan.raiz.nao_abro_mao = ""; toast("Resultado pronto"); pageAncoras(); }
+          catch (e) { toast(e.message, true); ev.target.disabled = false; }
+        } }, "Ver minhas âncoras")));
+  };
+  upd(); drawPage();
+  setApp(h("a", { href: base() + "raiz", class: "btn ghost sm", style: "margin-bottom:12px" }, "← Voltar para a Raiz"), secHead("Raiz · Âncoras de carreira", "O que você <em class=\"mt\">não abre mão</em>", "Baseado nas 8 âncoras de carreira de Edgar Schein. São 32 frases, cerca de 6 minutos. Responda pelo que é verdade para você hoje, não pelo que gostaria que fosse."),
+    card(null, [h("div", { class: "row between" }, h("strong", {}, "Quanto cada frase tem a ver com você?"), count), prog,
+      h("p", { class: "tiny muted" }, scale.map((s, j) => `${j + 1} ${s}`).join(" · ")), wrap]),
+    A && A.resultado ? h("button", { class: "ghost sm", onclick: () => pageAncoras() }, "Cancelar e voltar ao resultado") : null);
+}
+
+function ancorasResultado(A) {
+  const rank = anchorRank(A.resultado), max = Math.max(9, ...rank.map((r) => r.v));
+  const top = rank.slice(0, 2), low = rank[rank.length - 1];
+  const bars = rank.map((r, i) => h("div", { style: "margin-bottom:10px" }, h("div", { class: "row between small" }, h("span", {}, h("strong", {}, r.name), " · ", h("span", { class: "muted" }, r.short)), h("span", { class: "num" }, fmtScore(r.v))),
+    h("div", { class: "bar" + (i < 2 ? " sol" : "") }, h("i", { style: `width:${Math.round((r.v / max) * 100)}%` }))));
+  const topCard = (a, cls, lab) => card(null, [h("span", { class: "over" }, lab), h("h2", {}, a.name), h("p", {}, a.desc), h("p", { class: "small" }, h("strong", {}, "O que buscar: "), a.busca), h("p", { class: "small" }, h("strong", {}, "Atenção: "), a.atencao)], cls);
+  const hist = (A.historico || []);
+  const refl = fieldEl("O que esse resultado diz sobre o meu momento?", A, "reflexao", "ancoras", { area: true, rows: 3, ph: "Concorda? Alguma surpresa? Como isso conversa com as suas escolhas de carreira?" });
+  setApp(h("a", { href: base() + "raiz", class: "btn ghost sm", style: "margin-bottom:12px" }, "← Voltar para a Raiz"), secHead("Raiz · Âncoras de carreira", "Suas <em class=\"mt\">âncoras</em>", `Resultado de ${fmtDate(A.concluido_em)}. As âncoras são valores e motivações que tendem a ficar estáveis: quando uma escolha de carreira contraria a sua âncora principal, o incômodo aparece.`,
+      h("button", { class: "ghost", onclick: () => { if (confirm("Refazer o teste? O resultado atual fica guardado no histórico.")) pageAncoras(true); } }, "Refazer o teste")),
+    h("div", { class: "grid g2" }, topCard(top[0], "verde", "Âncora principal"), topCard(top[1], "sol", "Segunda âncora")),
+    h("div", { class: "grid g2" }, card("As 8 âncoras", [...bars, h("p", { class: "tiny muted", style: "margin-top:8px" }, "Média de 1 a 6 por âncora, com peso extra para as 3 frases destacadas.")]),
+      h("div", {}, card("Menos presente agora", [h("p", {}, h("strong", {}, low.name), ": ", low.short.toLowerCase() + "."), h("p", { class: "small muted" }, "Não é defeito: só mostra o que pesa menos nas suas escolhas hoje.")], "creme"),
+        card("Minha leitura", refl),
+        hist.length > 1 ? card("Histórico", h("table", { class: "t" }, h("tr", {}, h("th", {}, "Data"), h("th", {}, "Principal"), h("th", {}, "Segunda")),
+          hist.slice().reverse().map((x) => { const r = anchorRank(x.resultado); return h("tr", {}, h("td", { class: "small" }, fmtDate(x.data)), h("td", {}, r[0].name), h("td", { class: "small" }, r[1].name)); }))) : null)));
+}
+
 function pageLivro() {
   const p = S.cur.plan;
   if (!p.book.titulo) p.book.titulo = `Jornada de ${p.profile.apelido || first(S.cur.user.name)}`;
@@ -660,7 +712,21 @@ function pageContaMentee() {
         card("Meu mentor", [fieldEl("Nome", p.mentor_info, "nome", "mentor_info"), fieldEl("E-mail", p.mentor_info, "email", "mentor_info"), fieldEl("Telefone", p.mentor_info, "telefone", "mentor_info"),
           fieldEl("Observações", p.mentor_info, "observacoes", "mentor_info", { area: true, rows: 2, ph: "Horários, combinados, outro mentor depois do programa..." })], "creme", "Mantenha atualizado, inclusive depois do programa."),
         isMentor() ? programCard() : null,
+        isMentor() && !self ? importCard(u) : null,
         self ? passwordCard() : null)));
+}
+
+function importCard(u) {
+  const f = h("input", { type: "file", accept: ".json,application/json" });
+  return card("Importar jornada", [h("p", { class: "small" }, "Substitui toda a jornada desta pessoa pelo conteúdo de um arquivo exportado em Meu livro → Exportar dados. Use para trazer uma jornada registrada em outro lugar."), f,
+    h("button", { class: "sm danger", style: "margin-top:10px", onclick: async () => {
+      const file = f.files[0]; if (!file) return toast("Escolha o arquivo .json.", true);
+      let data; try { data = JSON.parse(await file.text()); } catch (e) { return toast("Arquivo inválido.", true); }
+      if (!data.plano) return toast("Este arquivo não parece uma exportação da plataforma.", true);
+      if (!confirm(`Substituir TODA a jornada de ${u.name} pelo arquivo ${file.name}? O que está registrado hoje será apagado.`)) return;
+      try { const r = await api("POST", `/api/people/${u.id}/import`, { plano: data.plano, registros: data.registros || [] }); toast(`Jornada importada (${r.registros} registros)`); await loadPlan(U()); route(); }
+      catch (e) { toast(e.message, true); }
+    } }, "Importar e substituir")]);
 }
 
 function programCard() {
@@ -684,6 +750,7 @@ async function pageMentor() {
   const [ov, people] = await Promise.all([api("GET", "/api/overview"), api("GET", "/api/people")]);
   const mentors = people.filter((p) => p.role === "mentor");
   const mentees = people.filter((p) => p.role === "mentorado");
+  const showMentor = S.me.is_master && mentors.length > 1;
   let filtro = "todos";
   const tbody = h("tbody", {});
   const draw = () => {
@@ -691,20 +758,20 @@ async function pageMentor() {
     mentees.filter((p) => filtro === "todos" || p.status === filtro).forEach((p) => {
       const mentor = mentors.find((m) => m.id === p.mentor_id);
       tbody.append(h("tr", {},
-        h("td", {}, h("a", { href: `#/m/${p.id}/inicio` }, h("strong", {}, p.name)), h("div", { class: "tiny muted" }, p.email), p.archetype ? h("div", { class: "tiny" }, "Perfil: " + p.archetype) : null),
+        h("td", {}, h("a", { href: `#/m/${p.id}/inicio` }, h("strong", {}, p.name)), h("div", { class: "tiny muted" }, p.email), p.archetype ? h("div", { class: "tiny" }, "Perfil: " + p.archetype) : null, p.anchor ? h("div", { class: "tiny" }, "Âncora: " + p.anchor) : null),
         h("td", {}, h("span", { class: "pill " + (p.status === "alumni" ? "broto" : "sol") }, p.status === "alumni" ? "Alumni" : "Em programa"), !p.active ? h("div", { class: "tiny", style: "color:var(--perigo)" }, "Desativado") : null, p.pending_invite ? h("div", { class: "tiny muted" }, "Convite pendente") : null),
-        h("td", {}, p.stage ? `${p.stage} · ${stageName(p.stage)}` : "-"),
+        h("td", { class: "small", style: "min-width:150px", title: p.stage ? `ROCKET: ${p.stage} · ${stageName(p.stage)}` : "" }, p.rota ? h("strong", {}, p.rota) : h("span", { class: "muted" }, "sem rota"), p.rota_aderencia != null ? h("div", { class: "tiny muted" }, `aderência ${p.rota_aderencia}%`) : null),
+        h("td", { class: "num small" }, p.equilibrio == null ? "-" : String(p.equilibrio).replace(".", ",")),
         h("td", { class: "num" }, p.okr_progress == null ? "-" : p.okr_progress + "%", h("div", { class: "bar", style: "width:80px;margin-top:4px" }, h("i", { style: `width:${p.okr_progress || 0}%` }))),
         h("td", { class: "num" }, `${p.steps_done}/${p.steps_total}`),
-        h("td", { class: "small" }, p.last_checkin ? fmtDate(p.last_checkin) : h("span", { class: "muted" }, "nunca")),
-        S.me.is_master ? h("td", { class: "small" }, mentor ? first(mentor.name) : "-") : null,
+        h("td", { class: "small" }, p.last_checkin ? fmtDate(p.last_checkin) : h("span", { class: "muted" }, "nunca"), p.stage ? h("div", { class: "tiny muted" }, `ROCKET ${p.stage}`) : null),
+        showMentor ? h("td", { class: "small" }, mentor ? first(mentor.name) : "-") : null,
         h("td", {}, h("div", { class: "row", style: "gap:4px;flex-wrap:nowrap" },
           h("a", { class: "btn sm", href: `#/m/${p.id}/inicio` }, "Abrir"),
           h("button", { class: "sm ghost", onclick: () => editPerson(p, mentors) }, "Editar"),
-          h("button", { class: "sm ghost", title: "Gerar novo link de acesso", onclick: async () => { const r = await api("POST", `/api/people/${p.id}/invite`); inviteResult(p.name, r); } }, "Convite"),
-          h("button", { class: "sm danger", onclick: async () => { if (!confirm(`Excluir ${p.name} e TODA a jornada registrada? Não dá para desfazer. Se a ideia é só encerrar o programa, use Editar → Alumni.`)) return; await api("DELETE", `/api/people/${p.id}`); toast("Excluído"); route(); } }, "Excluir")))));
+          h("button", { class: "sm ghost", title: "Gerar novo link de acesso", onclick: async () => { const r = await api("POST", `/api/people/${p.id}/invite`); inviteResult(p.name, r); } }, "Convite")))));
     });
-    if (!tbody.children.length) tbody.append(h("tr", {}, h("td", { colspan: 8, class: "muted" }, "Ninguém por aqui ainda.")));
+    if (!tbody.children.length) tbody.append(h("tr", {}, h("td", { colspan: 9, class: "muted" }, "Ninguém por aqui ainda.")));
   };
   const filt = h("select", { style: "width:auto" }, [["todos", "Todos"], ["ativo", "Em programa"], ["alumni", "Alumni"]].map(([v, l]) => h("option", { value: v }, l)));
   filt.addEventListener("change", () => { filtro = filt.value; draw(); });
@@ -722,7 +789,7 @@ async function pageMentor() {
     h("div", { class: "grid g4" }, kpi(ov.mentees, "Mentorados"), kpi(ov.ativos, "Em programa", "s"), kpi(ov.alumni, "Alumni", "m"), kpi(ov.sem_checkin_14d, "Sem check-in há 14 dias")),
     ov.pendentes ? h("div", { class: "card sol", style: "margin-top:20px" }, h("div", { class: "row between" }, h("strong", {}, `${ov.pendentes} pedido(s) de acesso aguardando você`), h("a", { class: "btn sm", href: "#/mentor/pedidos" }, "Ver pedidos"))) : h("div", { style: "height:20px" }),
     card(null, [h("div", { class: "row between", style: "margin-bottom:12px" }, h("h3", { style: "margin:0" }, "Mentorados"), filt),
-      h("div", { class: "scroll-x" }, h("table", { class: "t" }, h("thead", {}, h("tr", {}, ["Pessoa", "Status", "Etapa", "Metas", "Passos", "Último check-in"].map((x) => h("th", {}, x)), S.me.is_master ? h("th", {}, "Mentor") : null, h("th", {}, ""))), tbody))]),
+      h("div", { class: "scroll-x" }, h("table", { class: "t" }, h("thead", {}, h("tr", {}, ["Pessoa", "Status", "Rota", "Equilíbrio", "Metas", "Passos", "Check-in"].map((x) => h("th", {}, x)), showMentor ? h("th", {}, "Mentor") : null, h("th", {}, ""))), tbody))]),
     mentorList);
 }
 
@@ -732,15 +799,13 @@ function inviteResult(name, r) {
 }
 
 function newPerson(role, mentors) {
-  const d = { name: "", email: "", role, mentor_id: S.me.id, status: "ativo", send_invite: true, template: null };
+  const d = { name: "", email: "", role, mentor_id: S.me.id, status: "ativo", send_invite: true };
   const i = (lab, k, type) => { const x = h("input", { type: type || "text" }); x.addEventListener("input", () => (d[k] = x.value)); return h("div", { class: "field" }, h("label", {}, lab), x); };
   const extra = [];
   if (role === "mentorado") {
     if (S.me.is_master) { const s = h("select", {}, mentors.map((m) => h("option", { value: m.id, selected: m.id === S.me.id ? true : null }, m.name))); s.addEventListener("change", () => (d.mentor_id = +s.value)); extra.push(h("div", { class: "field" }, h("label", {}, "Mentor"), s)); }
     const st = h("select", {}, h("option", { value: "ativo" }, "Em programa"), h("option", { value: "alumni" }, "Alumni (programa concluído)")); st.addEventListener("change", () => (d.status = st.value));
     extra.push(h("div", { class: "field" }, h("label", {}, "Situação"), st));
-    const tp = h("input", { type: "checkbox" }); tp.addEventListener("change", () => (d.template = tp.checked ? "malu" : null));
-    extra.push(h("label", { class: "row", style: "font-weight:500;gap:8px" }, tp, "Começar com a jornada de exemplo da Malu (para testar)"));
   }
   const box = h("div", {}, h("h2", {}, role === "mentor" ? "Convidar mentor" : "Convidar mentorado"), i("Nome completo", "name"), i("E-mail", "email", "email"), ...extra,
     h("div", { class: "row", style: "margin-top:14px" }, h("button", { onclick: async () => { try { const r = await api("POST", "/api/people", d); m.close(); inviteResult(d.name, r.invite); route(); } catch (e) { toast(e.message, true); } } }, "Criar e gerar convite"), h("button", { class: "ghost", onclick: () => m.close() }, "Cancelar")));
@@ -757,7 +822,8 @@ function editPerson(p, mentors) {
   if (S.me.is_master) { const s = h("select", {}, mentors.map((m) => h("option", { value: m.id, selected: m.id === p.mentor_id ? true : null }, m.name))); s.addEventListener("change", () => (d.mentor_id = +s.value)); extra.push(h("div", { class: "field" }, h("label", {}, "Mentor"), s)); }
   const box = h("div", {}, h("h2", {}, "Editar " + first(p.name)), i("Nome", "name"), i("E-mail", "email", "email"), h("div", { class: "field" }, h("label", {}, "Situação"), st), ...extra,
     h("label", { class: "row", style: "font-weight:500;gap:8px" }, ac, "Acesso ativo (desmarque para bloquear o login sem apagar nada)"),
-    h("div", { class: "row", style: "margin-top:14px" }, h("button", { onclick: async () => { try { await api("PUT", `/api/people/${p.id}`, d); m.close(); toast("Salvo"); route(); } catch (e) { toast(e.message, true); } } }, "Salvar"), h("button", { class: "ghost", onclick: () => m.close() }, "Cancelar")));
+    h("div", { class: "row", style: "margin-top:14px" }, h("button", { onclick: async () => { try { await api("PUT", `/api/people/${p.id}`, d); m.close(); toast("Salvo"); route(); } catch (e) { toast(e.message, true); } } }, "Salvar"), h("button", { class: "ghost", onclick: () => m.close() }, "Cancelar"),
+      h("button", { class: "danger", style: "margin-left:auto", onclick: async () => { if (!confirm(`Excluir ${p.name} e TODA a jornada registrada? Não dá para desfazer. Se a ideia é só encerrar o programa, escolha Alumni.`)) return; await api("DELETE", `/api/people/${p.id}`); m.close(); toast("Excluído"); route(); } }, "Excluir pessoa")));
   const m = modal(box);
 }
 
@@ -785,16 +851,17 @@ function pageMetodo() {
     });
   };
   draw();
-  setApp(secHead("Método", "Trilha <em class=\"mt\">ROCKET</em>", "As etapas que aparecem na trilha de cada mentorado e no registro das sessões. Ajuste nomes e descrições ao seu jeito de conduzir.",
+  setApp(secHead("Método", "Trilha <em class=\"mt\">ROCKET</em>", "Seu roteiro de condução: aparece no registro das sessões e no painel do mentor, não para o mentorado. Ajuste nomes e descrições ao seu jeito de conduzir.",
     h("div", { class: "row" }, h("button", { class: "ghost", onclick: () => { st.push({ key: "", name: "", desc: "" }); draw(); } }, "+ Etapa"),
       h("button", { onclick: async () => { try { const r = await api("PUT", "/api/method", { stages: st }); S.meta.stages = r.stages; toast("Método salvo"); } catch (e) { toast(e.message, true); } } }, "Salvar"))),
     h("div", { class: "grid g2" }, box, h("div", {},
-      card("Fontes que inspiram a plataforma", h("ul", { class: "elist" }, [
-        ["Trilha ROCKET", "Arco das sessões de mentoria: da realidade à transição."],
-        ["Ikigai", "Amo, sou bom, o mundo precisa, posso ser pago."],
-        ["The School of Life · Roman Krznaric", "Sentido, fluxo e liberdade; os cinco motivos; eus possíveis; agir antes de refletir."],
-        ["Lean Growth Canvas", "Carreira como projeto: canvas e ciclos de experimento."],
-        ["Teste de Perfil Ungari", "Arquétipo, MBTI, Eneagrama, DISC e vínculos."],
+      card("Mapa Onã: de onde vem cada parte", h("ul", { class: "elist" }, [
+        ["Raiz · quem eu sou", "Repertório e momento, com as âncoras de carreira de Edgar Schein."],
+        ["Rumo · para onde vou", "Visão e o termômetro do equilíbrio: sentido, fluxo e liberdade (Roman Krznaric, The School of Life) mais vida."],
+        ["Rota · por onde", "Eus possíveis (Krznaric) avaliados pelas lentes do Ikigai e pelas âncoras; o essencial do Lean Growth Canvas na proposta."],
+        ["Ritmo · como eu avanço", "Metas com medidas (OKR), passos como experimentos (Lean), hábitos e check-ins."],
+        ["Perfil Ungari", "Teste proprietário, mantido separado: arquétipo, MBTI, Eneagrama, DISC e vínculos."],
+        ["Trilha ROCKET", "Roteiro de condução das sessões, visível só para mentores."],
       ].map(([a, b]) => h("li", {}, h("span", { class: "dot" }), h("div", { class: "t" }, h("strong", {}, a), h("br"), h("span", { class: "small muted" }, b))))), "creme"))));
 }
 
@@ -862,7 +929,7 @@ function pageEsqueci() {
 
 /* ═══════════════ ROTEADOR ═══════════════ */
 
-const MENTEE_PAGES = { inicio: pageInicio, jornada: pageJornada, bussola: pageBussola, canvas: pageCanvas, metas: pageMetas, rotina: pageRotina, sessoes: pageSessoes, registros: pageRegistros, perfil: pagePerfil, livro: pageLivro, conta: pageContaMentee };
+const MENTEE_PAGES = { inicio: pageInicio, raiz: (sub) => (sub === "ancoras" ? pageAncoras() : pageRaiz()), rumo: pageRumo, rota: pageRota, ritmo: pageRitmo, sessoes: pageSessoes, perfil: pagePerfil, livro: pageLivro, conta: pageContaMentee };
 
 async function route() {
   const parts = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
@@ -885,7 +952,7 @@ async function route() {
       if (p0 === "m" && p1) {
         const sec = MENTEE_PAGES[p2] ? p2 : "inicio";
         if (!S.cur || String(S.cur.user.id) !== p1) await loadPlan(p1);
-        shell("mentor"); subbar(p1, sec); return MENTEE_PAGES[sec]();
+        shell("mentor"); subbar(p1, sec); return MENTEE_PAGES[sec](parts[3]);
       }
       $("#subbar").classList.add("hidden");
       if (p0 === "conta") { shell("conta"); return pageContaMentor(); }
@@ -896,7 +963,7 @@ async function route() {
     const sec = MENTEE_PAGES[p0] ? p0 : "inicio";
     if (!S.cur || S.cur.user.id !== S.me.id) await loadPlan("me");
     shell(sec); $("#subbar").classList.add("hidden");
-    return MENTEE_PAGES[sec]();
+    return MENTEE_PAGES[sec](p1);
   } catch (e) {
     console.error(e);
     if (S.me) setApp(card("Algo deu errado", [h("p", {}, e.message), h("a", { class: "btn", href: "#/" }, "Voltar ao início")]));

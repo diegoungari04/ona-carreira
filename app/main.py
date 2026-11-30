@@ -217,7 +217,6 @@ class PersonIn(BaseModel):
     mentor_id: Optional[int] = None
     status: Optional[str] = "ativo"
     send_invite: bool = True
-    template: Optional[str] = None   # "malu" preenche com a jornada de exemplo
 
 
 class PersonUpd(BaseModel):
@@ -241,6 +240,16 @@ class PerfilIn(BaseModel):
     url: Optional[str] = None
     text: Optional[str] = None
     manual: Optional[dict] = None
+
+
+class AnchorsIn(BaseModel):
+    respostas: dict
+    destaques: List[Any] = []
+
+
+class ImportIn(BaseModel):
+    plano: dict
+    registros: List[dict] = []
 
 
 class MethodIn(BaseModel):
@@ -435,23 +444,20 @@ def create_person(body: PersonIn, v: dict) -> dict:
         mentor_id = body.mentor_id or v["id"]
         if not db.q("SELECT id FROM users WHERE id=? AND role='mentor'", (mentor_id,), one=True):
             raise HTTPException(400, "Mentor inválido.")
-    status = "alumni" if body.template == "malu" else (body.status or "ativo")
+    status = body.status or "ativo"
     uid = db.x("INSERT INTO users(name,email,role,mentor_id,status) VALUES(?,?,?,?,?)",
                (body.name.strip(), email, body.role, mentor_id, status))
     u = db.q("SELECT * FROM users WHERE id=?", (uid,), one=True)
     if body.role == "mentorado":
-        plan = m.malu_plan() if body.template == "malu" else m.default_plan()
+        plan = m.default_plan()
+        plan.update(m.empty_map())
         mentor = db.q("SELECT * FROM users WHERE id=?", (mentor_id,), one=True)
-        if body.template != "malu":
-            plan["mentor_info"]["nome"] = mentor["name"]
-            plan["mentor_info"]["email"] = mentor["email"]
-            if not mentor["is_master"]:
-                plan["mentor_info"]["telefone"] = ""
-        plan["program"]["inicio"] = plan["program"]["inicio"] or date.today().isoformat()
+        plan["mentor_info"]["nome"] = mentor["name"]
+        plan["mentor_info"]["email"] = mentor["email"]
+        if not mentor["is_master"]:
+            plan["mentor_info"]["telefone"] = ""
+        plan["program"]["inicio"] = date.today().isoformat()
         save_plan(uid, plan, v["id"])
-        if body.template == "malu":
-            for kind, data in m.malu_entries():
-                db.x("INSERT INTO entries(user_id,kind,data,created_by) VALUES(?,?,?,?)", (uid, kind, db.jdump(data), v["id"]))
     inv = issue_invite(u, v) if body.send_invite else {"link": None, "email_sent": False}
     return {"user": public_user(db.q("SELECT * FROM users WHERE id=?", (uid,), one=True)), "invite": inv}
 
@@ -535,6 +541,30 @@ def resend_invite(uid: int, request: Request):
     return issue_invite(t, v)
 
 
+@app.post("/api/people/{uid}/import")
+def import_journey(uid: int, body: ImportIn, request: Request):
+    """Substitui a jornada de um mentorado pelo conteúdo de um arquivo exportado (Meu livro → Exportar dados)."""
+    v = require_mentor(request)
+    t = managed(v, uid)
+    if t["role"] != "mentorado":
+        raise HTTPException(400, "Só dá para importar jornada de mentorado.")
+    if len(json.dumps(body.dict(), ensure_ascii=False)) > 2_000_000:
+        raise HTTPException(400, "Arquivo grande demais.")
+    plan = {k: val for k, val in body.plano.items() if k in m.PLAN_SECTIONS or k in ("mapa_v", "starting_point", "vision", "fulfillment", "canvas", "ikigai")}
+    db.x("DELETE FROM entries WHERE user_id=?", (uid,))
+    n = 0
+    for r in body.registros:
+        kind = r.get("tipo") or r.get("kind")
+        data = r.get("dados") if "dados" in r else r.get("data")
+        if kind in m.ENTRY_KINDS and isinstance(data, dict):
+            db.x("INSERT INTO entries(user_id,kind,data,created_by,created_at) VALUES(?,?,?,?,?)",
+                 (uid, kind, db.jdump(data), v["id"], r.get("criado_em") or r.get("created_at") or now_iso()))
+            n += 1
+    save_plan(uid, plan, v["id"])
+    get_plan_data(uid)  # aplica a migração se o arquivo for do formato antigo
+    return {"ok": True, "registros": n}
+
+
 # ─── Método (etapas ROCKET editáveis) ─────────────────────────────────────────
 
 def get_stages() -> list:
@@ -545,7 +575,9 @@ def get_stages() -> list:
 @app.get("/api/meta")
 def meta():
     return {"stages": get_stages(), "ikigai": m.IKIGAI, "essentials": m.ESSENTIALS, "motives": m.MOTIVES,
-            "canvas": m.CANVAS, "archetypes": m.ARCHETYPES, "perfil_url": PERFIL_BASE, "mail": mail_enabled()}
+            "canvas": m.CANVAS, "archetypes": m.ARCHETYPES,
+            "anchors": m.ANCHORS, "anchor_items": [{"i": i, "k": k, "t": t} for i, (k, t) in enumerate(m.ANCHOR_ITEMS)],
+            "anchor_scale": m.ANCHOR_SCALE, "map": m.MAP, "equilibrio": m.EQUILIBRIO, "lentes": m.LENTES, "perfil_url": PERFIL_BASE, "mail": mail_enabled()}
 
 
 @app.put("/api/method")
@@ -566,13 +598,30 @@ def put_method(body: MethodIn, request: Request):
 
 # ─── Plano de carreira ────────────────────────────────────────────────────────
 
+STATUS_MAP = {"planejado": "a fazer", "em andamento": "fazendo", "concluído": "feito"}
+
+
 def get_plan_data(uid: int) -> dict:
     r = db.q("SELECT data FROM plans WHERE user_id=?", (uid,), one=True)
     base = m.default_plan()
-    if r:
-        stored = db.jload(r["data"], {})
-        for k, v in stored.items():
-            base[k] = v
+    if not r:
+        base.update(m.empty_map())
+        return base
+    for k, v in db.jload(r["data"], {}).items():
+        base[k] = v
+    if base.get("mapa_v") != m.MAP_VERSION:
+        # Migração para o Mapa Onã: os dados antigos ficam guardados, a interface passa a usar raiz/rumo/rota/ritmo
+        base, passos = m.migrate_to_map(base)
+        for e in db.q("SELECT * FROM entries WHERE user_id=? AND kind='experiment'", (uid,)):
+            d = db.jload(e["data"], {})
+            d["status"] = STATUS_MAP.get(d.get("status"), d.get("status") or "a fazer")
+            if d.get("possibilidade") and not d.get("acao"):
+                d["acao"] = d["possibilidade"]
+            db.x("UPDATE entries SET data=? WHERE id=?", (db.jdump(d), e["id"]))
+        for ps in passos:
+            db.x("INSERT INTO entries(user_id,kind,data,created_at) VALUES(?,?,?,?)", (uid, "experiment", db.jdump(ps), now_iso()))
+        save_plan(uid, base, None)
+        print(f"{LOG} Plano {uid} migrado para o Mapa Onã ({len(passos)} passos criados).", flush=True)
     return base
 
 
@@ -582,20 +631,33 @@ def save_plan(uid: int, data: dict, by: int):
          (uid, db.jdump(data), now_iso(), by))
 
 
-def entry_out(e: dict) -> dict:
-    return {"id": e["id"], "kind": e["kind"], "data": db.jload(e["data"], {}), "created_at": e["created_at"],
+def entry_out(e: dict, viewer: Optional[dict] = None) -> dict:
+    data = db.jload(e["data"], {})
+    if e["kind"] == "session" and (viewer is None or viewer["role"] != "mentor"):
+        data.pop("privado", None)  # nota privada do mentor: nunca sai para o mentorado
+    return {"id": e["id"], "kind": e["kind"], "data": data, "created_at": e["created_at"],
             "updated_at": e["updated_at"], "created_by": e["created_by"]}
+
+
+def aderencia(c: dict) -> int:
+    vals = [float((c.get("lentes") or {}).get(l["key"], 0) or 0) for l in m.LENTES]
+    return round(sum(vals) / len(vals) * 10) if vals else 0
 
 
 def mentee_stats(uid: int) -> dict:
     plan = get_plan_data(uid)
     krs = [kr.get("progresso", 0) for o in plan.get("okrs", []) for kr in o.get("krs", [])]
-    steps = plan.get("next_steps", [])
-    last = db.q("SELECT created_at, data FROM entries WHERE user_id=? AND kind='checkin' ORDER BY id DESC LIMIT 1", (uid,), one=True)
+    passos = [db.jload(e["data"], {}) for e in db.q("SELECT data FROM entries WHERE user_id=? AND kind='experiment'", (uid,))]
+    last = db.q("SELECT created_at FROM entries WHERE user_id=? AND kind='checkin' ORDER BY id DESC LIMIT 1", (uid,), one=True)
     since = (datetime.utcnow() - timedelta(days=30)).isoformat()
+    eq = (plan.get("rumo") or {}).get("equilibrio") or {}
+    eqv = [float(v.get("nota", 0) or 0) for v in eq.values()]
+    cams = (plan.get("rota") or {}).get("caminhos") or []
+    princ = next((c for c in cams if c.get("principal")), None)
+    raiz = plan.get("raiz") or {}
     return {
         "okr_progress": round(sum(krs) / len(krs)) if krs else None,
-        "steps_done": sum(1 for s in steps if s.get("feito")), "steps_total": len(steps),
+        "steps_done": sum(1 for p in passos if p.get("status") == "feito"), "steps_total": len(passos),
         "stage": plan.get("program", {}).get("etapa"),
         "program_status": plan.get("program", {}).get("status"),
         "last_checkin": last["created_at"] if last else None,
@@ -603,15 +665,28 @@ def mentee_stats(uid: int) -> dict:
         "wins": db.q("SELECT count(*) n FROM entries WHERE user_id=? AND kind='win'", (uid,), one=True)["n"],
         "sessions": db.q("SELECT count(*) n FROM entries WHERE user_id=? AND kind='session'", (uid,), one=True)["n"],
         "archetype": (plan.get("perfil") or {}).get("archetype", {}).get("name") if plan.get("perfil") else None,
+        "anchor": top_anchor(plan.get("ancoras")),
+        "equilibrio": round(sum(eqv) / len(eqv), 1) if eqv else None,
+        "rota": princ.get("nome") if princ else None,
+        "rota_aderencia": aderencia(princ) if princ else None,
+        "raiz_ok": sum(1 for x in [raiz.get("repertorio"), raiz.get("momento"), raiz.get("nao_abro_mao"), plan.get("ancoras")] if x),
     }
+
+
+def top_anchor(a: Optional[dict]) -> Optional[str]:
+    if not a or not a.get("resultado"):
+        return None
+    k = max(a["resultado"], key=a["resultado"].get)
+    return next((x["name"] for x in m.ANCHORS if x["key"] == k), None)
 
 
 @app.get("/api/plan/{uid}")
 def get_plan(uid: str, request: Request):
     viewer, t = resolve_uid(request, uid)
-    entries = [entry_out(e) for e in db.q("SELECT * FROM entries WHERE user_id=? ORDER BY id", (t["id"],))]
+    plan = get_plan_data(t["id"])  # primeiro: pode migrar o plano e criar passos
+    entries = [entry_out(e, viewer) for e in db.q("SELECT * FROM entries WHERE user_id=? ORDER BY id", (t["id"],))]
     mentor = db.q("SELECT id,name,email FROM users WHERE id=?", (t["mentor_id"],), one=True) if t["mentor_id"] else None
-    return {"user": public_user(t), "mentor": mentor, "plan": get_plan_data(t["id"]), "entries": entries,
+    return {"user": public_user(t), "mentor": mentor, "plan": plan, "entries": entries,
             "stats": mentee_stats(t["id"]), "can_edit_program": viewer["role"] == "mentor", "viewer_role": viewer["role"]}
 
 
@@ -649,7 +724,7 @@ def add_entry(uid: str, body: EntryIn, request: Request):
             return {"removed": ex[0]["id"]}
     eid = db.x("INSERT INTO entries(user_id,kind,data,created_by,created_at) VALUES(?,?,?,?,?)",
                (t["id"], body.kind, db.jdump(body.data), viewer["id"], now_iso()))
-    return entry_out(db.q("SELECT * FROM entries WHERE id=?", (eid,), one=True))
+    return entry_out(db.q("SELECT * FROM entries WHERE id=?", (eid,), one=True), viewer)
 
 
 def entry_guard(eid: int, request: Request):
@@ -670,7 +745,7 @@ def update_entry(eid: int, body: EntryIn, request: Request):
         cur["mentee_note"] = str(data.get("mentee_note", ""))[:5000]
         data = cur
     db.x("UPDATE entries SET data=?, updated_at=? WHERE id=?", (db.jdump(data), now_iso(), eid))
-    return entry_out(db.q("SELECT * FROM entries WHERE id=?", (eid,), one=True))
+    return entry_out(db.q("SELECT * FROM entries WHERE id=?", (eid,), one=True), viewer)
 
 
 @app.delete("/api/entries/{eid}")
@@ -758,6 +833,33 @@ def import_perfil(uid: str, body: PerfilIn, request: Request):
     return result
 
 
+# ─── Teste de âncoras de carreira ─────────────────────────────────────────────
+
+@app.post("/api/plan/{uid}/ancoras")
+def submit_anchors(uid: str, body: AnchorsIn, request: Request):
+    viewer, t = resolve_uid(request, uid)
+    resp = {}
+    for k, v in body.respostas.items():
+        try:
+            iv = int(v)
+        except (TypeError, ValueError):
+            continue
+        if k.isdigit() and int(k) < len(m.ANCHOR_ITEMS) and 1 <= iv <= 6:
+            resp[k] = iv
+    if len(resp) < len(m.ANCHOR_ITEMS):
+        raise HTTPException(400, f"Responda todas as {len(m.ANCHOR_ITEMS)} frases. Faltam {len(m.ANCHOR_ITEMS) - len(resp)}.")
+    dest = [str(d) for d in body.destaques if str(d) in resp][:3]
+    res = m.score_anchors(resp, dest)
+    plan = get_plan_data(t["id"])
+    prev = plan.get("ancoras") or {}
+    hist = prev.get("historico", [])
+    hist.append({"data": now_iso(), "resultado": res})
+    plan["ancoras"] = {"respostas": resp, "destaques": dest, "resultado": res, "concluido_em": now_iso(),
+                       "historico": hist[-10:], "reflexao": prev.get("reflexao", "")}
+    save_plan(t["id"], plan, viewer["id"])
+    return plan["ancoras"]
+
+
 # ─── Painel do mentor ─────────────────────────────────────────────────────────
 
 @app.get("/api/overview")
@@ -800,11 +902,6 @@ def bootstrap():
             tok = secrets.token_urlsafe(24)
             db.x("UPDATE users SET invite_token=? WHERE id=?", (tok, uid))
             print(f"{LOG} Master criado: {email}. Primeiro acesso: {APP_BASE_URL}/#/convite/{tok}", flush=True)
-    seed_email = os.environ.get("SEED_MALU_EMAIL")
-    if seed_email and not db.q("SELECT id FROM users WHERE lower(email)=lower(?)", (seed_email,), one=True):
-        master = db.q("SELECT * FROM users WHERE is_master=1 ORDER BY id LIMIT 1", one=True)
-        out = create_person(PersonIn(name="Maria Luiza (Malu)", email=seed_email, template="malu", send_invite=False), master)
-        print(f"{LOG} Jornada da Malu criada para {seed_email} (id {out['user']['id']}). Envie o convite pelo painel.", flush=True)
 
 
 bootstrap()

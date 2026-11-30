@@ -26,67 +26,68 @@
     const chapters = [];
     const add = (t, html) => { if (html && html.replace(/<[^>]+>/g, "").trim()) chapters.push({ t, html }); };
 
-    // 1. Ponto de partida
-    add("Ponto de partida",
-      (p.profile.sobre ? `<blockquote>${esc(p.profile.sobre)}</blockquote>` : "") +
-      (p.starting_point.conquistas.length ? `<h3>Conquistas e repertório</h3>${ul(p.starting_point.conquistas)}` : "") +
-      (p.starting_point.situacao.length ? `<h3>Situação de partida</h3>${ul(p.starting_point.situacao)}` : ""));
+    const sc = (v) => (Math.round(v * 10) / 10).toFixed(1).replace(".", ",");
+    const txt = (t) => para(t);
 
-    // 2. Bússola
-    const f = p.fulfillment, ik = p.ikigai;
-    const ikh = meta.ikigai.map((d) => (ik[d.key] && ik[d.key].length ? `<div class="avoid"><h3>${esc(d.name)}</h3>${ul(ik[d.key])}</div>` : "")).join("");
-    const ess = meta.essentials.map((d) => { const v = f.essenciais[d.key] || {}; return `<div class="avoid"><strong>${esc(d.name)}: ${v.nota ?? "-"}/10</strong>${bar((v.nota || 0) * 10)}${v.texto ? `<p class="muted">${esc(v.texto)}</p>` : ""}</div>`; }).join("");
-    const mot = meta.motives.map((d) => `<div><span>${esc(d.name)}: ${f.motivos[d.key] ?? "-"}/10</span>${bar((f.motivos[d.key] || 0) * 10)}</div>`).join("");
-    const eus = (f.eus_possiveis || []).filter((e) => e.nome).map((e) => `<div class="avoid" style="margin-bottom:12px"><h3>${esc(e.nome)} <span class="pill sol">atração ${e.atracao ?? "-"}/10</span></h3>${e.evidencias ? `<p><strong>Evidências:</strong> ${esc(e.evidencias)}</p>` : ""}${e.proximo_teste ? `<p><strong>Próximo teste:</strong> ${esc(e.proximo_teste)}</p>` : ""}</div>`).join("");
-    add("Bússola",
-      (p.compass.frase ? `<blockquote>${esc(p.compass.frase)}</blockquote>` : "") +
-      (ikh ? `<h3 style="font-size:1.3rem">Ikigai</h3>${ikh}` : "") + (ik.sintese ? `<blockquote>${esc(ik.sintese)}</blockquote>` : "") +
-      `<h3 style="font-size:1.3rem">Os três essenciais</h3>${ess}<h3 style="font-size:1.3rem">Por que trabalho</h3>${mot}` +
-      (f.valores && f.valores.length ? `<h3 style="font-size:1.3rem">Meus valores</h3>${ul(f.valores)}` : "") +
-      (eus ? `<h3 style="font-size:1.3rem">Eus possíveis</h3>${eus}` : ""));
+    // 01 RAIZ
+    const an = p.ancoras;
+    let ancH = "";
+    if (an && an.resultado && meta.anchors) {
+      const rk = meta.anchors.map((a) => ({ ...a, v: an.resultado[a.key] || 0 })).sort((a, b) => b.v - a.v);
+      ancH = `<h3>Minhas âncoras de carreira</h3>${rk.slice(0, 2).map((a, i) => `<div class="avoid" style="margin-bottom:12px"><span class="pill ${i ? "sol" : "verde"}">${i ? "Segunda" : "Principal"}</span> <strong>${esc(a.name)}</strong><p style="margin-top:4px">${esc(a.desc)}</p></div>`).join("")}
+        ${an.reflexao ? `<blockquote>${esc(an.reflexao)}</blockquote>` : ""}`;
+    }
+    const r = p.raiz || {};
+    add("Raiz · quem eu sou", (p.profile.sobre ? `<blockquote>${esc(p.profile.sobre)}</blockquote>` : "") +
+      ((r.repertorio || []).length ? `<h3>Meu repertório</h3>${ul(r.repertorio)}` : "") +
+      ((r.momento || []).length ? `<h3>Meu momento</h3>${ul(r.momento)}` : "") +
+      (r.nao_abro_mao ? `<h3>O que eu não abro mão</h3>${txt(r.nao_abro_mao)}` : "") + ancH);
 
-    // 3. Visão
-    add("Visão de futuro",
-      (p.vision.longo_prazo.length ? `<h3>Longo prazo</h3>${ul(p.vision.longo_prazo)}` : "") +
-      (p.vision.um_ano.length ? `<h3>Horizonte de 1 ano</h3>${ul(p.vision.um_ano)}` : ""));
+    // 02 RUMO
+    const ru = p.rumo || { equilibrio: {} };
+    const eqDefs = meta.equilibrio || [];
+    const eqH = eqDefs.map((e) => { const v = ru.equilibrio[e.key] || {}; return `<div class="avoid"><span><strong>${esc(e.name)}</strong> · ${v.nota ?? "-"}/10</span>${bar((v.nota || 0) * 10)}${v.texto ? `<p class="muted small">${esc(v.texto)}</p>` : ""}</div>`; }).join("");
+    add("Rumo · para onde vou", (p.compass.frase ? `<blockquote>${esc(p.compass.frase)}</blockquote>` : "") +
+      (ru.visao ? `<h3>Visão de longo prazo</h3>${txt(ru.visao)}` : "") + (ru.um_ano ? `<h3>Horizonte de 1 ano</h3>${txt(ru.um_ano)}` : "") +
+      (eqDefs.length ? `<h3>Termômetro do equilíbrio</h3>${eqH}` : ""));
 
-    // 4. Canvas
-    add("Canvas de carreira", meta.canvas.filter((c) => (p.canvas[c.key] || "").trim()).map((c) => `<div class="avoid"><h3>${esc(c.name)}</h3>${para(p.canvas[c.key])}</div>`).join(""));
+    // 03 ROTA
+    const ro = p.rota || { caminhos: [], proposta: {} };
+    const lens = meta.lentes || [];
+    const adr = (c) => Math.round(lens.reduce((a, l) => a + (+(c.lentes || {})[l.key] || 0), 0) / (lens.length || 1) * 10);
+    const pr = ro.caminhos.find((c) => c.principal);
+    add("Rota · por onde", ro.caminhos.filter((c) => c.nome).map((c) => `<div class="avoid" style="margin-bottom:16px"><h3>${esc(c.nome)} ${c.principal ? '<span class="pill sol">rota principal</span>' : ""} <span class="pill">aderência ${adr(c)}%</span></h3>
+        <p class="small muted">${lens.map((l) => `${esc(l.name)} ${(c.lentes || {})[l.key] ?? "-"}`).join(" · ")}</p>${c.notas ? `<p>${esc(c.notas)}</p>` : ""}</div>`).join("") +
+      ((ro.proposta.valor || ro.proposta.para_quem || ro.proposta.canais) ? `<h3>Proposta${pr ? " da rota " + esc(pr.nome) : ""}</h3>
+        ${ro.proposta.valor ? `<blockquote>${esc(ro.proposta.valor)}</blockquote>` : ""}${ro.proposta.para_quem ? `<p><strong>Para quem:</strong> ${esc(ro.proposta.para_quem)}</p>` : ""}${ro.proposta.canais ? `<p><strong>Canais:</strong> ${esc(ro.proposta.canais)}</p>` : ""}` : ""));
 
-    // 5. Metas
-    const okr = (p.okrs || []).map((o) => `<div class="avoid" style="margin-bottom:16px"><h3>${esc(o.objetivo)}</h3>${o.descricao ? `<p class="muted">${esc(o.descricao)}</p>` : ""}${(o.krs || []).map((k) => `<div><span>${esc(k.texto)} · ${k.progresso || 0}%</span>${bar(k.progresso || 0)}</div>`).join("")}</div>`).join("");
-    add("Metas e próximos passos", okr +
-      (p.obstacles.length ? `<h3>Obstáculos</h3>${ul(p.obstacles, (o) => `<strong>${esc(o.texto)}</strong>${o.detalhe ? `: ${esc(o.detalhe)}` : ""}`)}` : "") +
-      (p.strategies.length ? `<h3>Estratégias</h3>${ul(p.strategies, (s) => `${s.feito ? "✓ " : ""}${esc(s.texto)}`)}` : "") +
-      (p.next_steps.length ? `<h3>Próximos passos</h3>${ul(p.next_steps, (s) => `${s.feito ? "✓ " : "☐ "}${esc(s.texto)}${s.prazo ? ` <span class="muted">(até ${fd(s.prazo)})</span>` : ""}`)}` : ""));
-
-    // 6. Sessões
-    const ses = E("session").slice().sort((a, b) => (a.data.numero || 0) - (b.data.numero || 0));
-    add("Sessões de mentoria", ses.map((s) => { const d = s.data; return `<div class="avoid" style="margin-bottom:20px"><span class="pill verde">Sessão ${esc(d.numero)}</span> ${d.etapa ? `<span class="pill sol">${esc(stage(d.etapa))}</span>` : ""} ${d.data ? `<span class="muted small">${fd(d.data)}</span>` : ""}<h3 style="margin-top:8px">${esc(d.titulo)}</h3>${d.foco ? `<p><strong>Foco:</strong> ${esc(d.foco)}</p>` : ""}${d.notas ? `<p><strong>Registro:</strong> ${esc(d.notas)}</p>` : ""}${d.combinados ? `<p><strong>Combinados:</strong> ${esc(d.combinados)}</p>` : ""}${d.mentee_note ? `<blockquote>${esc(d.mentee_note)}</blockquote>` : ""}</div>`; }).join(""));
-
-    // 7. Experimentos
-    add("Experimentos", E("experiment").map((e) => { const d = e.data; return `<div class="avoid" style="margin-bottom:16px"><h3>${esc(d.possibilidade || "Experimento")} <span class="pill">${esc(d.status || "")}</span></h3>${d.hipotese ? `<p><strong>Hipótese:</strong> ${esc(d.hipotese)}</p>` : ""}${d.acao ? `<p><strong>Ação:</strong> ${esc(d.acao)}</p>` : ""}${d.metrica ? `<p><strong>Métrica:</strong> ${esc(d.metrica)}</p>` : ""}${d.aprendizado ? `<blockquote>${esc(d.aprendizado)}</blockquote>` : ""}</div>`; }).join(""));
-
-    // 8. Vitórias
-    add("Vitórias e aprendizados", E("win").map((w) => `<div class="avoid" style="margin-bottom:12px"><span class="pill ${w.data.tipo === "vitoria" ? "sol" : ""}">${w.data.tipo === "vitoria" ? "Vitória" : "Aprendizado"}</span> <span class="muted small">${fd(w.data.data || w.created_at)}</span><p style="margin-top:4px">${esc(w.data.texto)}</p></div>`).join(""));
-
-    // 9. Rotina
+    // 04 RITMO
+    const okr = (p.okrs || []).map((o) => `<div class="avoid" style="margin-bottom:14px"><h3>${esc(o.objetivo)}</h3>${o.descricao ? `<p class="muted">${esc(o.descricao)}</p>` : ""}${(o.krs || []).map((k) => `<div><span>${esc(k.texto)} · ${k.progresso || 0}%</span>${bar(k.progresso || 0)}</div>`).join("")}</div>`).join("");
+    const ps = E("experiment");
+    const feitos = ps.filter((x) => x.data.status === "feito"), abertos = ps.filter((x) => x.data.status !== "feito");
     const ck = E("checkin"), marks = E("habit_mark");
     const avg = (k) => (ck.length ? (ck.reduce((a, c) => a + (+c.data[k] || 0), 0) / ck.length).toFixed(1).replace(".", ",") : "-");
-    add("Rotina", (p.habits.length ? `<h3>Hábitos</h3>${ul(p.habits, (hb) => `${esc(hb.nome)}: ${marks.filter((m) => m.data.habit_id === hb.id).length} marcações (meta ${hb.meta_semana}x por semana)`)}` : "") +
-      (ck.length ? `<h3>Check-ins</h3><p>${ck.length} check-ins registrados. Energia média ${avg("energia")} e clareza média ${avg("clareza")}, numa escala de 1 a 5.</p>${ul(ck.slice(-6).reverse(), (c) => `<strong>${fd(c.data.data || c.created_at)}:</strong> ${esc(c.data.avancei || c.data.proximo || "")}`)}` : ""));
+    const wins = E("win");
+    add("Ritmo · como eu avanço", (okr ? `<h3 style="font-size:1.3rem">Metas do ciclo</h3>${okr}` : "") +
+      (feitos.length ? `<h3>Passos dados</h3>${ul(feitos, (x) => `<strong>${esc(x.data.acao)}</strong>${x.data.aprendizado ? `<br><span class="small">Aprendi: ${esc(x.data.aprendizado)}</span>` : ""}`)}` : "") +
+      (abertos.length ? `<h3>Próximos passos</h3>${ul(abertos, (x) => `${esc(x.data.acao)}${x.data.prazo ? ` <span class="muted">(até ${fd(x.data.prazo)})</span>` : ""}`)}` : "") +
+      (p.habits.length ? `<h3>Hábitos</h3>${ul(p.habits, (hb) => `${esc(hb.nome || hb.texto)}: ${marks.filter((m) => m.data.habit_id === hb.id).length} marcações`)}` : "") +
+      (ck.length ? `<p>${ck.length} check-ins, com energia média de ${avg("energia")} e clareza média de ${avg("clareza")} (escala de 1 a 5).</p>` : "") +
+      (wins.length ? `<h3>Vitórias e aprendizados</h3>${wins.map((w) => `<p class="avoid"><span class="pill ${w.data.tipo === "vitoria" ? "sol" : ""}">${w.data.tipo === "vitoria" ? "Vitória" : "Aprendizado"}</span> ${esc(w.data.texto)}</p>`).join("")}` : "") +
+      (E("library").length ? `<h3>Referências</h3>${ul(E("library"), (b) => esc(b.data.titulo))}` : ""));
 
-    // 10. Perfil
+    // Perfil Ungari (separado)
     const pf = p.perfil;
     if (pf && pf.archetype && pf.archetype.name) {
-      add("Perfil comportamental", `<h3 style="font-size:1.6rem">${esc(pf.archetype.emoji || "")} ${esc(pf.archetype.name)}</h3><p class="muted">${esc([pf.archetype.title, pf.archetype.subtitle].filter(Boolean).join(" · "))}</p>
+      add("Perfil Ungari", `<h3 style="font-size:1.6rem">${esc(pf.archetype.emoji || "")} ${esc(pf.archetype.name)}</h3><p class="muted">${esc([pf.archetype.title, pf.archetype.subtitle].filter(Boolean).join(" · "))}</p>
         <p>${pf.mbti ? `<span class="pill sol">MBTI ${esc(pf.mbti)}</span> ` : ""}${pf.enneagram ? `<span class="pill sol">Eneagrama ${esc(pf.enneagram)}</span> ` : ""}${pf.bond ? `<span class="pill sol">Vínculo ${esc(pf.bond)}</span>` : ""}</p>
         ${pf.strengths && pf.strengths.length ? `<h3>Pontos fortes</h3>${ul(pf.strengths)}` : ""}${pf.challenges && pf.challenges.length ? `<h3>Desafios</h3>${ul(pf.challenges)}` : ""}
         ${pf.career_paths && pf.career_paths.length ? `<h3>Caminhos de carreira</h3>${ul(pf.career_paths)}` : ""}${pf.report ? `<h3>Leitura</h3>${para(pf.report)}` : ""}`);
     }
 
-    // 11. Biblioteca
-    add("Biblioteca", ul(E("library"), (b) => `<strong>${esc(b.data.titulo)}</strong> <span class="muted">(${esc(b.data.tipo)}, ${esc(b.data.status)})</span>${b.data.nota ? `<br><span class="small muted">${esc(b.data.nota)}</span>` : ""}`));
+    // Anexo: sessões
+    const ses = E("session").slice().sort((a, b) => (a.data.numero || 0) - (b.data.numero || 0));
+    add("Anexo · sessões de mentoria", ses.map((s) => { const d = s.data; return `<div class="avoid" style="margin-bottom:20px"><span class="pill verde">Sessão ${esc(d.numero)}</span> ${d.data ? `<span class="muted small">${fd(d.data)}</span>` : ""}<h3 style="margin-top:8px">${esc(d.titulo)}</h3>${d.foco ? `<p><strong>Foco:</strong> ${esc(d.foco)}</p>` : ""}${d.notas ? `<p style="white-space:pre-line"><strong>Registro:</strong> ${esc(d.notas)}</p>` : ""}${d.combinados ? `<p><strong>Combinados:</strong> ${esc(d.combinados)}</p>` : ""}${d.mentee_note ? `<blockquote>${esc(d.mentee_note)}</blockquote>` : ""}</div>`; }).join(""));
 
     const periodo = [p.program.inicio && fd(p.program.inicio), p.program.fim && fd(p.program.fim)].filter(Boolean).join(" a ");
     let html = `<section class="pg capa"><img src="${logo}" alt="Onã"><div><span class="over" style="color:#A8D5BE">${esc(p.program.nome || "Onã")}</span><h1>${esc(titulo)}</h1>

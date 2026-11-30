@@ -233,3 +233,36 @@ table.t td{padding:10px;border-bottom:1px solid var(--nevoa);vertical-align:top}
   .book h2,.book blockquote,.book .pill,.bar>i{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .book .avoid{break-inside:avoid}
 }
+
+/* Teste de âncoras */
+.lk{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center;padding:12px 0;border-bottom:1px solid var(--nevoa)}
+.lk-t{margin:0}
+.lk-scale{display:flex;gap:4px}
+.lk-b{width:38px;height:38px;padding:0;justify-content:center;background:#fff;color:var(--floresta);border:1px solid var(--nevoa);font-weight:700}
+.lk-b:hover{background:var(--broto)}
+.lk-b.on{background:var(--floresta);color:var(--sol);border-color:var(--floresta)}
+.lk-pick{padding:10px 0;border-bottom:1px dashed var(--nevoa);margin:0}
+@media(max-width:700px){.lk{grid-template-columns:1fr;gap:8px}.lk-b{width:100%;flex:1}}
+
+/* Mapa Onã */
+.mapa{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.mapa .mv{background:var(--floresta);color:#fff;text-decoration:none;padding:20px 20px 16px;display:flex;flex-direction:column;min-height:220px;transition:background .15s}
+.mapa .mv:hover{background:var(--solo)}
+.mapa .mv h2{color:#fff;margin:2px 0 0;font-size:2.2rem}
+.mapa .mv-n{font-family:var(--display);color:var(--sol);font-size:1rem;letter-spacing:.08em}
+.mapa .mv-q{font-size:.76rem;letter-spacing:.2em;text-transform:uppercase;color:var(--broto)}
+.mapa .mv-l{margin:auto 0 8px;font-weight:700;padding-top:16px}
+.mapa .mv-s{margin:8px 0 0;color:var(--broto)}
+.mapa .bar{background:rgba(255,255,255,.15)}
+@media(max-width:980px){.mapa{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.mapa{grid-template-columns:1fr}.mapa .mv{min-height:auto}}
+.termo{display:flex;gap:14px;margin-top:18px;height:150px;align-items:flex-end}
+.termo-c{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%}
+.termo-t{flex:1;width:100%;max-width:46px;background:rgba(255,255,255,.12);position:relative}
+.termo-t i{position:absolute;left:0;right:0;bottom:0}
+.termo-c span{font-size:.75rem;font-weight:700;color:#e6f2ec}
+.rota-on{border:3px solid var(--sol)}
+.kcol{background:var(--cartao);padding:12px;min-height:160px}
+.kcol h4{font-size:.74rem;letter-spacing:.2em;text-transform:uppercase;margin:0 0 10px}
+.kcard{background:#fff;border:1px solid var(--nevoa);padding:12px;margin-bottom:8px;font-size:.92rem}
+details summary{color:var(--floresta)}

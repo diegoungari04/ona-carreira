@@ -7,31 +7,31 @@ Endereço sugerido: **https://carreira.ungariconsultoria.com**
 
 ## O que tem
 
-**Mentorado**
-- **Início**: painel com frase-bússola editável, progresso das metas, passos feitos, check-ins, vitórias, trilha do método, foco do mês, hábitos da semana, perfil e mentor.
-- **Jornada**: ponto de partida (conquistas, situação), visão de longo prazo e de 1 ano, obstáculos e estratégias.
-- **Bússola**: Ikigai (4 esferas + síntese), os três essenciais de Krznaric (sentido, fluxo, liberdade), os cinco motivos, valores e eus possíveis.
-- **Canvas**: Lean Growth Canvas adaptado para carreira + experimentos (hipótese, ação, métrica, aprendizado).
-- **Metas**: OKRs com resultados-chave e próximos passos com prazo.
-- **Rotina**: hábitos com marcações dos últimos 14 dias e check-ins (energia, clareza, avanços, travas).
-- **Sessões**: registro de cada sessão pelo mentor, com espaço de reflexão do mentorado.
-- **Registros**: vitórias e aprendizados, biblioteca.
-- **Perfil**: integração com o Teste de Perfil Ungari.
-- **Meu livro**: e-book da própria história, para salvar em PDF, baixar em HTML offline ou exportar os dados em JSON.
+O coração é o **Mapa Onã**, método próprio da Ungari em 4 movimentos:
+
+- **Raiz · quem eu sou**: repertório, momento e o que não abro mão (com o teste das 8 âncoras de carreira de Edgar Schein, 32 frases escritas pela Ungari).
+- **Rumo · para onde vou**: frase-bússola, visão de longo prazo, horizonte de 1 ano e o termômetro do equilíbrio (sentido, fluxo, liberdade e vida).
+- **Rota · por onde**: até 3 caminhos possíveis avaliados por 5 lentes (me move, sei fazer, alguém precisa, paga as contas, respeita minhas âncoras), índice de aderência, rota principal e a proposta (valor, para quem, canais).
+- **Ritmo · como eu avanço**: passos como pequenos experimentos (a fazer, fazendo, feito, com o que aprendi), até 3 metas com medidas, hábitos da semana, check-ins, vitórias e referências.
+
+Fora do mapa:
+- **Início**: os 4 movimentos com o andamento de cada um, próximos passos, metas, perfil, vitórias e mentor.
+- **Perfil**: Teste de Perfil Ungari, mantido separado por ser produto proprietário.
+- **Sessões**: registro de cada sessão pelo mentor, com a reflexão do mentorado e uma **nota privada do mentor** (🔒), que o servidor nunca envia ao mentorado. Use para dados sensíveis, como saúde, identidade ou conflitos com pessoas citadas por nome. A trilha ROCKET (Realidade, Objetivos, Caminhos, Conhecimento, Experimentos, Transição) aparece só para mentores.
+- **Meu livro**: e-book com 4 capítulos (Raiz, Rumo, Rota, Ritmo), mais Perfil e o anexo das sessões. PDF, HTML offline ou JSON.
 - **Minha conta**: dados pessoais, dados do mentor e senha.
 
-**Mentor**
-- Painel com mentorados, filtros (em programa / alumni), etapa, metas, passos e último check-in.
-- Convidar, editar, desativar, excluir, gerar novo link de acesso.
-- Pedidos de acesso: a pessoa pede pela tela de login e o mentor aprova.
-- Abrir a jornada de qualquer mentorado e editar tudo, inclusive o bloco do programa.
-- **Master** (Diego): também convida mentores, troca o mentor de alguém e edita as etapas do método.
+**Mentor**: painel com rota, equilíbrio, metas, passos e último check-in de cada pessoa; convidar, editar (inclui excluir), desativar, novo link de acesso; pedidos de acesso; abrir e editar a jornada de qualquer mentorado. O **Master** também convida mentores, troca o mentor de alguém e edita as etapas ROCKET.
 
-**Permissões do mentorado**: só vê a própria jornada; edita dados pessoais, dados do mentor e o próprio plano; não edita o bloco do programa nem cria sessões (deixa a reflexão em cada uma).
+**Importar jornada**: em Mentorados → Abrir → Dados, o mentor pode substituir a jornada de alguém por um arquivo `.json` exportado em Meu livro → Exportar dados. Os dados de mentorados nunca ficam no código nem no GitHub: para levar uma jornada do Mac para o site publicado, exporte aqui e importe lá.
+
+**Permissões do mentorado**: só vê a própria jornada; edita dados pessoais, dados do mentor e o próprio mapa; não edita o bloco do programa nem cria sessões.
+
+Planos criados antes do Mapa Onã são migrados sozinhos na primeira leitura (os dados antigos continuam guardados no banco).
 
 ## Fontes do método
 
-Não é uma metodologia única. Inspirações: trilha **ROCKET** de sessões (Realidade, Objetivos, Caminhos, Conhecimento, Experimentos, Transição: nomes editáveis em Método), **Ikigai**, **The School of Life / Roman Krznaric** e **Lean Growth Canvas**. Textos em `app/method.py`.
+Raiz: âncoras de carreira (Edgar Schein). Rumo: sentido, fluxo e liberdade (Roman Krznaric, The School of Life). Rota: eus possíveis (Krznaric) avaliados pelas lentes do Ikigai e o essencial do Lean Growth Canvas. Ritmo: OKR e ciclos de experimento do Lean. Textos em `app/method.py`.
 
 ## Integração com o Teste de Perfil
 
@@ -49,7 +49,7 @@ A pessoa faz login (se precisar) e o perfil é importado sozinho.
 ```
 cd ~/Desktop/ungari-carreira
 python3 -m venv venv && ./venv/bin/pip install -r requirements.txt
-MASTER_PASSWORD=uma-senha SEED_MALU_EMAIL=malu@exemplo.com ./venv/bin/uvicorn app.main:app --port 8020
+MASTER_PASSWORD=uma-senha ./venv/bin/uvicorn app.main:app --port 8020
 ```
 Abrir http://localhost:8020. Credenciais do teste local em `data/CREDENCIAIS_LOCAIS.txt`.
 
@@ -57,7 +57,7 @@ Abrir http://localhost:8020. Credenciais do teste local em `data/CREDENCIAIS_LOC
 
 1. **GitHub**: criar o repositório `ungari-carreira` e subir pelo upload web as pastas `app`, `static` e os arquivos `requirements.txt`, `render.yaml`, `Procfile`, `README.md` (não subir `data/` nem `venv/`).
 2. **Render**: New → Blueprint → escolher o repositório. O `render.yaml` cria o serviço `ona-carreira` (plano Starter, disco em `/var/data`).
-3. **Variáveis** (Environment): as do `render.yaml` já vêm. Para e-mail, copiar as `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` do idê. Opcional: `SEED_MALU_EMAIL` com o e-mail real da Malu para criar a jornada dela já preenchida.
+3. **Variáveis** (Environment): as do `render.yaml` já vêm. Para e-mail, copiar as `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` do idê.
 4. **Primeiro acesso do Master**: nos Logs do Render aparece `Master criado ... Primeiro acesso: https://carreira.ungariconsultoria.com/#/convite/...`. Abrir o link e criar a senha. Perdeu o acesso? Criar `MASTER_RESET=1`, reiniciar, usar o link do log e apagar a variável.
 5. **Domínio**: no Render, Settings → Custom Domains → `carreira.ungariconsultoria.com`. No DNS do WordPress.com, criar um registro **CNAME** `carreira` apontando para `ona-carreira.onrender.com`.
 6. **Site**: na página `/pousio/` (Onã), um botão "Área do mentorado" para `https://carreira.ungariconsultoria.com`.
